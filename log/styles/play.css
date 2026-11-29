@@ -362,6 +362,12 @@ html.pl-grabbing,html.pl-grabbing * {
   inset: 0;
   background: rgba(255,236,61,.55);
 }
+.pl-b .sq.pre::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(230,70,70,.45);
+}
 .pl-b .sq.sel::before {
   content: "";
   position: absolute;
@@ -1128,6 +1134,9 @@ html::-webkit-scrollbar-thumb:hover {
 .pl-exw .ex-b {
   padding: 5px 12px;
   font-size: 12px;
+}
+.pl-explain-body {
+  margin-bottom: 10px;
 }
 .pl-explain-body:empty {
   display: none;

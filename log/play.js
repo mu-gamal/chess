@@ -59,6 +59,8 @@ function curState(){if(st.hov&&st.cv<0&&st.view>0)return {g:fenAt(st.view-1),las
 const act=()=>canEx()?curState().g:live()?st.game:null;
 const resetVars=()=>{st.vars=[];st.cv=-1;st.ck=0;st.fcls={};st.fTok=(st.fTok||0)+1};
 const userTurn=()=>st.phase==="game"&&!st.over&&(st.mode==="fen"||st.game.turn()===st.user)&&!st.thinking;
+const preOn=()=>st.mode==="play"&&st.phase==="game"&&!st.over&&live()&&st.game.turn()!==st.user;
+const preG=()=>{const f=st.game.fen().split(" ");f[1]=st.user;f[3]="-";try{return new Chess(f.join(" "))}catch(e){return null}};
 const mine=p=>!!p&&(canEx()?p.color===act().turn():p.color===st.user);
 
 function sqName(dr,df){const r=st.flip?7-dr:dr,f=st.flip?7-df:df;return FILES[f]+(8-r)}
@@ -66,7 +68,7 @@ function render(){
   const EX=canEx(),CS=curState(),A=EX?CS.g:live()?st.game:null;
   const g=CS.g;
   const h=hist();const lm=CS.last;
-  const legal=st.sel&&A&&SET.legal?A.moves({square:st.sel,verbose:true}):[];
+  const PG=st.sel&&SET.legal&&preOn()?preG():null,legal=st.sel&&SET.legal?(PG?PG.moves({square:st.sel,verbose:true}):A?A.moves({square:st.sel,verbose:true}):[]):[];
   const dests=new Map(legal.map(m=>[m.to,m]));
   let chk=null;if(g.inCheck()){const bd=g.board();bd.forEach(row=>row.forEach(p=>{if(p&&p.type==="k"&&p.color===g.turn())chk=p.square}))}
   let html="";
@@ -74,9 +76,9 @@ function render(){
     const s=sqName(dr,df),p=g.get(s),f=FILES.indexOf(s[0]),r=8-+s[1];
     const cls=["sq",(r+f)%2?"d":"l"];
     if(lm&&(lm.from===s||lm.to===s))cls.push("last");
-    if(st.sel===s&&A)cls.push("sel");
+    if(st.sel===s&&A)cls.push("sel");if(st.pre&&(st.pre.from===s||st.pre.to===s))cls.push("pre");
     if(chk===s)cls.push("chk");if(st.marks[s])cls.push("mkd");
-    if(p&&A&&(EX?p.color===A.turn():userTurn()&&p.color===st.user))cls.push("mv");
+    if(p&&A&&(EX?p.color===A.turn():(userTurn()||preOn())&&p.color===st.user))cls.push("mv");
     const d=dests.get(s);
     let lab="";if(df===0)lab+=`<span class="crd rk">${s[1]}</span>`;if(dr===7)lab+=`<span class="crd fl">${s[0]}</span>`;
     const pc=p?`<img class="pc${st.drag&&st.drag.from===s?" ghosted":""}" draggable="false" src="${PIECES[p.color==="w"?p.type.toUpperCase():p.type]}" alt="">`:"";
@@ -262,7 +264,7 @@ function openSaved(id){
   else{st.title=`You vs Stockfish (${r.elo})`;st.vs=r.user==="w"?{w:"You",b:`Stockfish (${r.elo})`}:{w:`Stockfish (${r.elo})`,b:"You"};st.hd={White:r.user==="w"?"You":`Stockfish (${r.elo})`,Black:r.user==="b"?"You":`Stockfish (${r.elo})`,Result:r.res};st.over=r.msg||r.res}st.view=hist().length;
   const a=unpackAnal(r.anal,hist());if(a){st.anal=a;render()}else{st.anal=null;render();analyze()}
 }
-function finish(msg){setTimeout(()=>sfx("game-end",()=>chime("end")),250);st.over=msg;st.running=false;st.thinking=false;st.gen++;try{playEng&&playEng.send("stop")}catch(e){}if(st.mode==="play"&&hist().length)storeGame();render()}
+function finish(msg){st.pre=null;setTimeout(()=>sfx("game-end",()=>chime("end")),250);st.over=msg;st.running=false;st.thinking=false;st.gen++;try{playEng&&playEng.send("stop")}catch(e){}if(st.mode==="play"&&hist().length)storeGame();render()}
 function checkEnd(){
   const g=st.game;if(!g.isGameOver())return false;
   const youWin=g.turn()!==st.user;
@@ -293,9 +295,10 @@ function applied(mv){
   const c=mv.color;st.clock[c]+=TCS[st.tc][1]*1000;
   if(!st.running&&hist().length>=1)st.running=true;
   st.view=hist().length;st.sel=null;
-  if(!checkEnd()){render();maybeEngine()}
+  if(!checkEnd()){if(c!==st.user&&st.pre){const p=st.pre;st.pre=null;let m=null;try{m=st.game.move(p)}catch(e){}if(m){render();applied(m);return}}render();maybeEngine()}
 }
 function tryMove(from,to,promotion,quiet){
+  if(preOn()){const P=preG(),l=P?P.moves({square:from,verbose:true}).filter(m=>m.to===to):[];if(!l.length)return false;st.pre={from,to,promotion:l.some(m=>m.promotion)?"q":undefined};st.sel=null;render();return true}
   const G=act();if(!G)return false;
   const legal=G.moves({square:from,verbose:true}).filter(m=>m.to===to);
   if(!legal.length){if(!quiet)sfx("illegal");return false}
@@ -355,7 +358,7 @@ let tickT=performance.now();
 setInterval(()=>{const now=performance.now(),dt=now-tickT;tickT=now;if(!st.running||st.over||st.tc==="none")return;const c=st.game.turn(),pc=st.clock[c];st.clock[c]-=dt;if(c===st.user&&pc>=10000&&st.clock[c]<10000)sfx("time");if(st.clock[c]<=0){st.clock[c]=0;finish(c===st.user?"Time out, engine wins":"Time out, you win");return}renderClocks()},100);
 
 function newGame(){
-  const g=new Chess();st.startFen=STD;st.mode="play";closePromo();
+  const g=new Chess();st.startFen=STD;st.mode="play";st.pre=null;closePromo();
   st.gen++;try{playEng&&playEng.send("stop");playEng&&playEng.send("ucinewgame")}catch(e){}
   resetVars();st.gid=null;st.hd=null;st.vs=null;st.arrows=[];st.marks={};st.gameElo=st.elo;st.game=g;st.user=st.colorPick==="r"?(Math.random()<.5?"w":"b"):st.colorPick;st.flip=st.user==="b";
   const [base]=TCS[st.tc];st.clock={w:base*1000,b:base*1000};st.running=false;st.over=null;st.thinking=false;st.sel=null;st.view=g.history().length;st.anal=null;st.analyzing=false;st.analGen=(st.analGen||0)+1;
@@ -525,14 +528,14 @@ addEventListener("mousedown",e=>{if(e.button===2)rcCancel(e)},true);addEventList
 let spDown=false;
 const spOk=()=>root.closest(".tabpane").classList.contains("on")&&!/INPUT|TEXTAREA|BUTTON/.test(document.activeElement.tagName);
 addEventListener("keydown",e=>{if(e.code==="Space"&&spOk()){e.preventDefault();spDown=true}});
-addEventListener("keyup",e=>{if(e.code==="Space")spDown=false});addEventListener("blur",()=>{spDown=false});
-B.addEventListener("mousedown",e=>{if(e.button!==2||performance.now()-st.rcAt<60||st.phase!=="game"||(st.over&&!(st.anal&&st.anal.done)))return;const q=e.target.closest(".sq");st.arDown=q?q.dataset.sq:null});
+addEventListener("keyup",e=>{if(e.code==="Space")spDown=false;if(e.key==="Escape"&&st.pre){st.pre=null;render()}});addEventListener("blur",()=>{spDown=false});
+B.addEventListener("mousedown",e=>{if(e.button===2&&st.pre){st.pre=null;st.rcAt=performance.now();render();return}if(e.button!==2||performance.now()-st.rcAt<60||st.phase!=="game"||(st.over&&!(st.anal&&st.anal.done)))return;const q=e.target.closest(".sq");st.arDown=q?q.dataset.sq:null});
 addEventListener("mousemove",e=>{if(!st.arDown)return;const t=document.elementFromPoint(e.clientX,e.clientY),q=t&&t.closest&&t.closest("#plB .sq"),o=B.querySelector(".pl-arrow.pv");if(o)o.remove();if(q&&q.dataset.sq!==st.arDown)B.insertAdjacentHTML("beforeend",arrows([st.arDown+q.dataset.sq],true))});
 addEventListener("mouseup",e=>{if(e.button!==2||!st.arDown)return;const pvEl=B.querySelector(".pl-arrow.pv");if(pvEl)pvEl.remove();const t=document.elementFromPoint(e.clientX,e.clientY),q=t&&t.closest&&t.closest("#plB .sq"),a=st.arDown;st.arDown=null;
   if(!q)return;if(q.dataset.sq===a){const c=e.shiftKey||spDown?"b":"r";if(st.marks[a]===c)delete st.marks[a];else st.marks[a]=c;render();return}const k=a+q.dataset.sq,i=st.arrows.indexOf(k);if(i<0)st.arrows.push(k);else st.arrows.splice(i,1);render()});
 B.addEventListener("pointerdown",e=>{if(e.button!==0)return;const s0=(e.target.closest(".sq")||{}).dataset;if(st.arrows.length||Object.keys(st.marks).length){st.arrows=[];st.marks={};render()}
   const sq=s0&&s0.sq?B.querySelector(`.sq[data-sq="${s0.sq}"]`):null;if(!sq)return;
-  if(!canEx()&&!(live()&&userTurn()))return;
+  if(!canEx()&&!(live()&&(userTurn()||preOn())))return;
   const s=sq.dataset.sq,p=act().get(s);
   if(st.sel&&st.sel!==s&&!mine(p)){if(tryMove(st.sel,s,undefined,true))return}
   if(mine(p)){
@@ -546,7 +549,7 @@ B.addEventListener("pointerdown",e=>{if(e.button!==0)return;const s0=(e.target.c
       const t=document.elementFromPoint(ev.clientX,ev.clientY);const tq=t&&t.closest&&t.closest("#plB .sq");
       if(tq&&tq.dataset.sq!==d.from&&d.moved){st.noAnim=true;if(tryMove(d.from,tq.dataset.sq))return;st.noAnim=false}else if(tq&&tq.dataset.sq!==d.from&&tryMove(d.from,tq.dataset.sq,undefined,true))return;render()};
     st.drag.cleanup=()=>{hov(null);document.documentElement.classList.remove("pl-grabbing");removeEventListener("pointermove",move);removeEventListener("pointerup",up)};addEventListener("pointermove",move);addEventListener("pointerup",up);
-  }else{st.sel=null;render()}
+  }else{st.sel=null;st.pre=null;render()}
 });
 
 $("plMoves").addEventListener("click",e=>{const vm=e.target.closest("[data-v]");if(vm){st.cv=+vm.dataset.v;st.ck=+vm.dataset.k;st.arrows=[];st.marks={};st.sel=null;closePromo();render();return}const c=e.target.closest("[data-ply]");if(c)go(+c.dataset.ply)});
@@ -573,7 +576,7 @@ $("plGList").addEventListener("click",e=>{const d=e.target.closest("[data-del]")
 $("plCopy").addEventListener("click",async()=>{const t=buildPgn(),b=$("plCopy");let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{ok=document.execCommand("copy")}catch(e2){}ta.remove()}
   b.textContent=ok?"Copied ✓":"Copy failed";setTimeout(()=>{b.textContent="Copy PGN"},1500)});
 renderSaved();setLastWin();
-const again=()=>{closePromo();resetVars();renderSaved();setLastWin();st.mode="play";st.startFen=STD;st.gen++;st.analGen=(st.analGen||0)+1;st.phase="setup";st.game=new Chess();st.view=0;st.over=null;st.anal=null;st.analyzing=false;st.running=false;st.sel=null;render()};$("plAgainTop").addEventListener("click",again);
+const again=()=>{closePromo();st.pre=null;resetVars();renderSaved();setLastWin();st.mode="play";st.startFen=STD;st.gen++;st.analGen=(st.analGen||0)+1;st.phase="setup";st.game=new Chess();st.view=0;st.over=null;st.anal=null;st.analyzing=false;st.running=false;st.sel=null;render()};$("plAgainTop").addEventListener("click",again);
 $("plFlip").addEventListener("click",()=>{st.flip=!st.flip;render()});
 const pop=$("plPop");$("plGear").addEventListener("click",e=>{e.stopPropagation();pop.classList.toggle("on")});document.addEventListener("pointerdown",e=>{if(!e.target.closest("#plPop,#plGear"))pop.classList.remove("on")},true);
 $("plSound").checked=SET.sound;$("plLegal").checked=SET.legal;
