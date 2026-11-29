@@ -262,7 +262,7 @@
   direction: ltr;
 }
 .pl-wrap.haseval {
-  grid-template-columns: 40px 1fr;
+  grid-template-columns: 30px 1fr;
 }
 .pl-eval {
   display: none;
@@ -291,7 +291,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  font-size: 10px;
+  font-size: 8px;
   font-weight: 700;
   text-align: center;
   font-family: ui-monospace,Menlo,monospace;
