@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chess</title>
 <link rel="icon" id="favicon" href="">
-<link rel="stylesheet" href="styles/base.css?v=cac3655a">
-<link rel="stylesheet" href="styles/sections.css?v=cac3655a">
-<link rel="stylesheet" href="styles/training.css?v=cac3655a">
-<link rel="stylesheet" href="styles/play.css?v=cac3655a">
-<script src="sync.js?v=cac3655a"></script>
+<link rel="stylesheet" href="styles/base.css?v=cf0ddf8f">
+<link rel="stylesheet" href="styles/sections.css?v=cf0ddf8f">
+<link rel="stylesheet" href="styles/training.css?v=cf0ddf8f">
+<link rel="stylesheet" href="styles/play.css?v=cf0ddf8f">
+<script src="sync.js?v=cf0ddf8f"></script>
 <script>try{if(localStorage.getItem("cc_theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 </head>
 <body>
@@ -37,9 +37,9 @@
   <!-- AppContent: populated by the existing renderer -->
   <div id="app"></div>
 </div>
-<script src="pieces.js?v=cac3655a"></script>
-<script src="data.js?v=cac3655a"></script>
-<script src="evals.js?v=cac3655a"></script>
+<script src="pieces.js?v=cf0ddf8f"></script>
+<script src="data.js?v=cf0ddf8f"></script>
+<script src="evals.js?v=cf0ddf8f"></script>
 <script>
 const ST={done:"Done",active:"In progress",pending:"Pending"};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -90,7 +90,8 @@ function render(L){
   const pcs=str=>[...(str||"")].map(c=>`<span class="egp"><img class="egpc" src="${PIECES[c]}" alt="${c}"><i>${c.toUpperCase()}</i></span>`).join("");
   const egCell=r=>r.white?`<div class="eg"><span class="side w">${pcs(r.white)}</span><span class="vs">vs</span><span class="side b">${pcs(r.black)}</span></div>`:esc(r.endgame);
   const MS=new Set(L.mastered||[]);const M=k=>MS.has(k);const DN=k=>M(k)?" done":"";const IP=new Set(L.inProgress||[]);const CK=k=>M(k)?`<span class="ck">✓</span>`:IP.has(k)?`<span class="ip"></span>`:"";const CNT=a=>{const d=a.filter(M).length;return ` <span class="cnt">(${d}/${a.length} ✓)</span>`};
-  const SK=nm=>{const k=(L.sections||[]).filter(s=>s.stage===nm).flatMap(s=>s.items.map(x=>Array.isArray(x)?x[s.type==="gambit"||s.type==="rep"?1:0]:x));if(nm==="Middlegame")k.push(...[...(L.middlegame||[]),...(L.middlegameExtra||[])].map(r=>r.tactic));if(nm==="Endgame")k.push(...L.strategy.flatMap(g=>g.items.filter(r=>r.status!=="pending").map(r=>r.endgame)));return k};
+  const TW={rep:5,ex:3,ol:2,gambit:2,ul:1,chips:1},W={};
+  const SK=nm=>{const k=(L.sections||[]).filter(s=>s.stage===nm).flatMap(s=>s.items.map(x=>{const y=Array.isArray(x)?x[s.type==="gambit"||s.type==="rep"?1:0]:x;W[y]=TW[s.type]||1;return y}));if(nm==="Middlegame")k.push(...[...(L.middlegame||[]),...(L.middlegameExtra||[])].map(r=>(W[r.tactic]=1,r.tactic)));if(nm==="Endgame")k.push(...L.strategy.flatMap(g=>g.items.filter(r=>r.status!=="pending").map(r=>(W[r.endgame]=2,r.endgame))));return k};
   const secs=(nm,late)=>(L.sections||[]).filter(s=>s.stage===nm&&(s.type==="gambit")===!!late).map(s=>`<div class="stagebody secb">${s.title?`<h4 class="sub">${esc(s.title)}${s.stage==="Pieces"?"":CNT(s.items.map(x=>Array.isArray(x)?x[s.type==="gambit"||s.type==="rep"?1:0]:x))}</h4>`:""}${s.type==="gambit"||s.type==="rep"?`<div class="tcards">${s.items.map(([sd,n,mv,f],i)=>`<div class="tcard${DN(n)}"><div class="tch"><b><span class="tcn">${i+1}.</span> ${esc(n)}</b>${CK(n)}</div><div class="tdesc">${s.type==="gambit"?`${sd} gambit · `:""}${esc(mv)}</div><div class="tcb">${exCell(f,sd==="Black")}</div></div>`).join("")}</div>`:s.type==="ex"?`<div class="tcards">${s.items.map(([n,d,f,k],i)=>`<div class="tcard${DN(n)}"><div class="tch"><b><span class="tcn">${i+1}.</span> ${esc(n)}</b>${CK(n)}</div><div class="tdesc">${esc(d)}</div><div class="tcb">${exCell(f)}</div><div class="tdesc">${f.split(" ")[1]==="w"?"White":"Black"} to move · ${esc(k)}</div></div>`).join("")}</div>`:s.type==="chips"?`<div class="chips">${s.items.map(([n,u],i)=>u?`<a class="chip olink${DN(n)}" target="_blank" href="${u}">${i+1}. ${esc(n)}${CK(n)}</a>`:`<span class="chip${DN(n)}">${i+1}. ${esc(n)}${CK(n)}</span>`).join("")}</div>`:s.type==="ol"?`<ol class="rsteps tsteps">${s.items.map(([n,d,f,k])=>`<li class="${DN(n)}"><b>${esc(n)}${CK(n)}</b><span>${esc(d)}${f?`<span class="stepex"><span class="tcb">${exCell(f)}</span><span class="tdesc">${esc(k)}</span></span>`:""}</span></li>`).join("")}</ol>`:(()=>{const l=`<ol class="plist">${s.items.map(x=>`<li class="${DN(x)}">${esc(x)}${CK(x)}</li>`).join("")}</ol>`;return s.fen?`<div class="pwrap">${l}<div class="pboard">${board(s.fen)}</div></div>`:l})()}</div>`).join("");
   const exCell=(fen,flip)=>{if(flip===undefined)flip=fen.split(" ")[1]==="b";const e=(window.EVALS||{})[fen]||{};const t=e.draw?"Draw":e.mate!==undefined?`${e.mate>0?"White":"Black"} mates in ${Math.abs(e.mate)}`:"";return `<a class="ex" href="https://www.chess.com/analysis?fen=${encodeURIComponent(fen)}" target="_blank" rel="noopener" title="Analyze on Chess.com">${board(fen,"",flip)}${t?`<div class="turn ${e.draw?"draw":e.mate>0?"win":"loss"}">${t}</div>`:""}</a>`};
   const RORD={"White wins":0,"Black wins":0,"Depends":1,"Draw":2,"White loses":3,"Black loses":3};
@@ -105,7 +106,7 @@ function render(L){
   }
 
   document.getElementById("logo").src=PIECES.P;{const sh=()=>{const hd=document.querySelector("header"),tb=document.querySelector(".tabs"),r=document.documentElement.style;if(hd)r.setProperty("--hh",hd.offsetHeight+"px");if(tb)r.setProperty("--th",tb.offsetHeight+"px")};sh();addEventListener("resize",sh);addEventListener("load",sh)}document.getElementById("themeBtn").addEventListener("click",()=>{const d=document.documentElement,dk=d.dataset.theme!=="dark";if(dk)d.dataset.theme="dark";else delete d.dataset.theme;try{localStorage.setItem("cc_theme",dk?"dark":"purple")}catch(e){}});document.getElementById("favicon").href=PIECES.P;let tab="training";try{tab=localStorage.getItem("cc_tab")||"training"}catch(e){}
-  document.getElementById("app").innerHTML=`<nav class="tabs">${(()=>{const k=[...new Set(["Thinking Process","Opening","Middlegame","Endgame"].flatMap(SK))];const d=k.filter(M).length,pc=Math.round(d/k.length*1000)/10,ip=k.filter(x=>!M(x)&&IP.has(x)).length,pq=Math.round((d+ip)/k.length*1000)/10;return `<button data-t="training" class="tprog" style="--p:${pc}%;--q:${pq}%">Training<span class="tcnt">${d}/${k.length} · ${pc}%${ip?` · ${ip} in progress`:""}</span></button>`})()}<button data-t="research">Research</button><button data-t="play">Play</button></nav><div class="tabpane" data-t="training"><div class="daily goals"><b>Goals</b><span class="gnext"><span class="gs">1 Oct 2026<i>→</i><strong>1 Oct 2027</strong></span><u></u><span class="gs"><em>FIDE</em>0<i>→</i><strong>1800</strong></span><u></u><span class="gs"><em>Online</em>1600<i>→</i><strong>2600</strong></span></span></div><div class="daily goals"><b>Big goals</b><span>World #1</span><span>Beat the engine</span><span>Solve chess</span></div><div class="daily"><b>Daily</b><span>3 rapid games (10+5 or 15+10)</span><span>Analyze at least 1 of them</span><span>10 puzzles minimum</span><span>2 items from Training</span></div>${h}</div><div class="tabpane" data-t="research">${research}</div><div class="tabpane" data-t="play"><div class="play" id="play"></div></div>`;
+  document.getElementById("app").innerHTML=`<nav class="tabs">${(()=>{const k=[...new Set(["Thinking Process","Opening","Middlegame","Endgame"].flatMap(SK))];const ws=a=>a.reduce((t,x)=>t+(W[x]||1),0),wt=ws(k),dk=k.filter(M),ik=k.filter(x=>!M(x)&&IP.has(x)),d=dk.length,ip=ik.length,pc=Math.round(ws(dk)/wt*1000)/10,pq=Math.round((ws(dk)+ws(ik))/wt*1000)/10;return `<button data-t="training" class="tprog" style="--p:${pc}%;--q:${pq}%">Training<span class="tcnt">${d}/${k.length} · ${pc}%${ip?` · ${ip} in progress`:""}</span></button>`})()}<button data-t="research">Research</button><button data-t="play">Play</button></nav><div class="tabpane" data-t="training"><div class="daily goals"><b>Goals</b><span class="gnext"><span class="gs">1 Oct 2026<i>→</i><strong>1 Oct 2027</strong></span><u></u><span class="gs"><em>FIDE</em>0<i>→</i><strong>1800</strong></span><u></u><span class="gs"><em>Online</em>1600<i>→</i><strong>2600</strong></span></span></div><div class="daily goals"><b>Big goals</b><span>World #1</span><span>Beat the engine</span><span>Solve chess</span></div><div class="daily"><b>Daily</b><span>3 rapid games (10+5 or 15+10)</span><span>Analyze at least 1 of them</span><span>10 puzzles minimum</span><span>2 items from Training</span></div>${h}</div><div class="tabpane" data-t="research">${research}</div><div class="tabpane" data-t="play"><div class="play" id="play"></div></div>`;
   const setTab=t=>{document.querySelectorAll(".tabs button,.tabpane").forEach(x=>x.classList.toggle("on",x.dataset.t===t));try{localStorage.setItem("cc_tab",t)}catch(e){}};
   document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.t)));
   setTab(tab);
@@ -117,6 +118,6 @@ render(window.LOG);
 </script>
 <script src="lib/chess.min.js"></script>
 <script src="lib/openings.js"></script>
-<script src="play.js?v=cac3655a"></script>
+<script src="play.js?v=cf0ddf8f"></script>
 </body>
 </html>
