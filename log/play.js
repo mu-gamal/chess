@@ -26,7 +26,7 @@ root.innerHTML=`<div class="pl-left"><div class="pl-wrap" id="plWrap"><div class
 <div class="pl-clocks" id="plClocks"><div class="pl-clock" id="plClkTop"><span class="n"></span><span class="t"></span></div><div class="pl-clock" id="plClkBot"><span class="n"></span><span class="t"></span></div></div>
 <div class="pl-top"><div class="pl-status" id="plStatus"></div><span class="pl-lvl" id="plLvl"></span><button class="pl-btn pl-ico" id="plAnalyze" title="Analyze"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button><button class="pl-btn" id="plCopy">Copy PGN</button><button class="pl-btn main pl-again" id="plAgainTop">New game</button><div class="pl-rsw"><button class="pl-btn" id="plResign">Resign</button><div class="pl-rpop" id="plModal"><div class="pl-mt">Resign this game?</div><div class="pl-mrow"><button class="pl-btn" id="plMNo">Cancel</button><button class="pl-btn danger" id="plMYes">Resign</button></div></div></div></div>
 <div class="pl-card pl-moves"><div class="pl-open" id="plOpen"></div><div class="pl-mv" id="plMoves"></div><div class="pl-nav"><button data-n="first" title="First"><svg viewBox="0 0 24 24"><path d="M18.4 6.4 17 5l-7 7 7 7 1.4-1.4L12.8 12zM11.4 6.4 10 5l-7 7 7 7 1.4-1.4L5.8 12z"/></svg></button><button data-n="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M15.4 6.4 14 5l-7 7 7 7 1.4-1.4L9.8 12z"/></svg></button><button data-n="next" title="Next"><svg viewBox="0 0 24 24"><path d="M8.6 17.6 10 19l7-7-7-7-1.4 1.4 5.6 5.6z"/></svg></button><button data-n="last" title="Last"><svg viewBox="0 0 24 24"><path d="M5.6 17.6 7 19l7-7-7-7-1.4 1.4 5.6 5.6zM12.6 17.6 14 19l7-7-7-7-1.4 1.4 5.6 5.6z"/></svg></button></div></div>
-<div class="pl-card pl-anal" id="plAnal"><svg id="plGraph" viewBox="0 0 300 70" preserveAspectRatio="none"></svg><div class="pl-tip" id="plTip"></div><div class="pl-move-head"><div class="pl-best" id="plBest"></div><div class="pl-exw" id="plExW"></div></div><div class="pl-explain-body" id="plExBody"></div><div class="pl-cands" id="plCands"></div><div class="pl-sum" id="plSum"></div></div>
+<div class="pl-card pl-anal" id="plAnal"><svg id="plGraph" viewBox="0 0 300 70" preserveAspectRatio="none"></svg><div class="pl-tip" id="plTip"></div><div class="pl-move-head"><div class="pl-best" id="plBest"></div><div class="pl-exw" id="plExW"></div><div class="pl-explain-body" id="plExBody"></div></div><div class="pl-cands" id="plCands"></div><div class="pl-sum" id="plSum"></div></div>
 </div>
 </div>`;
 
@@ -441,7 +441,7 @@ function liveClassify(ply,fenB,fenA,mv){
     st.fcls[ply]=classifyMove({eB:b.e,eA:a.e,best:b.u,l2:b.lines[1]?b.lines[1].e:null,pvA:a.lines[0]?a.lines[0].pv:[],played:mv.from+mv.to+(mv.promotion||""),mover:mv.color,fenB,fenA});
     render()}).catch(()=>{});
 }
-const EXC={};let exForm=false;
+const EXC={};let exForm=false,exOpen=null;
 const gKey=()=>{try{return localStorage.getItem("cc_gemini_key")||""}catch(e){return ""}};
 function exCtx(){
   const a=st.anal,i=st.view;if(!a||!a.done||st.cv>=0||i<1)return null;
@@ -454,10 +454,11 @@ function renderExplain(){
   const r=EXC[c.key];
   if(exForm&&!gKey()){w.innerHTML="";body.innerHTML=`<div class="ex-k"><input class="pl-in" id="exKey" type="password" placeholder="Gemini API key" spellcheck="false"><button class="pl-btn" id="exSave">Save</button></div><a class="ex-l" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key from Google AI Studio</a>`;return}
   if(!r){w.innerHTML=`<button class="pl-btn ex-b" id="exGo">Explain</button>`;body.innerHTML="";return}
-  if(r.loading){w.innerHTML=`<button class="pl-btn ex-b" disabled>Thinking…</button>`;body.innerHTML=`<div class="ex-t">Finding the key idea and line…</div>`;return}
-  if(r.err){w.innerHTML=`<button class="pl-btn ex-b" id="exGo">Try again</button>${/key/i.test(r.err)?`<button class="pl-btn ex-b" id="exForget">Change key</button>`:""}`;body.innerHTML=`<div class="ex-t error">${esc(r.err)}</div>`;return}
-  w.innerHTML=`<button class="pl-btn ex-b" id="exGo">Explain again</button>`;
-  body.innerHTML=`<div class="ex-t">${esc(r.text).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n+/g,"<br>")}</div>`;
+  const open=exOpen===c.key;
+  if(r.loading){w.innerHTML=`<button class="pl-btn ex-b" disabled>Thinking…</button>`;body.innerHTML="";return}
+  if(r.err){w.innerHTML=`<button class="pl-btn ex-b" id="exGo">Try again</button>${/key/i.test(r.err)?`<button class="pl-btn ex-b" id="exForget">Change key</button>`:""}`;body.innerHTML=open?`<div class="ex-t error">${esc(r.err)}</div>`:"";return}
+  w.innerHTML=`<button class="pl-btn ex-b" id="exGo">${open?"Explain again":"Explain"}</button>`;
+  body.innerHTML=!open?"":`<div class="ex-t">${esc(r.text).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n+/g,"<br>")}</div>`;
 }
 async function gemini(prompt){
   const call=async model=>{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":gKey()},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.2,maxOutputTokens:200}})});return r};
@@ -530,11 +531,13 @@ ${F.join("\n")}`;
 }
 $("plAnal").addEventListener("mouseover",e=>{const cd=e.target.closest(".cand");if(cd&&st.hov!==cd.dataset.u){st.hov=cd.dataset.u;st.anim=null;render()}});
 $("plAnal").addEventListener("mouseout",e=>{if(!st.hov)return;const to=e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest(".cand");if(to)return;st.hov=null;st.anim=null;render()});
+addEventListener("pointerdown",e=>{if(exOpen&&!e.target.closest("#plExBody,#plExW")){exOpen=null;renderExplain()}});
 $("plAnal").addEventListener("click",e=>{const cd=e.target.closest(".cand");if(cd){st.hov=null;playCand(cd.dataset.u);return}const id=e.target.id;
-  if(id==="exGo"){const c=exCtx();if(c)delete EXC[c.key];explain()}
-  else if(id==="exSave"){const v=$("exKey").value.trim();if(!v)return;try{localStorage.setItem("cc_gemini_key",v)}catch(er){}exForm=false;explain()}
+  if(id==="exGo"){const c=exCtx();if(!c)return;const r=EXC[c.key];if(r&&r.text&&exOpen!==c.key){exOpen=c.key;renderExplain();return}delete EXC[c.key];exOpen=c.key;explain()}
+  else if(id==="exSave"){const v=$("exKey").value.trim();if(!v)return;try{localStorage.setItem("cc_gemini_key",v)}catch(er){}exForm=false;const c=exCtx();if(c)exOpen=c.key;explain()}
   else if(id==="exForget"){try{localStorage.removeItem("cc_gemini_key")}catch(er){}const c=exCtx();if(c)delete EXC[c.key];exForm=true;renderExplain()}});
-async function analyze(){
+async function analyze(){let fin;const done=new Promise(r=>fin=r);try{navigator.locks&&navigator.locks.request("cc-analysis",()=>done).catch(()=>{})}catch(e){}try{return await analyze0()}finally{fin()}}
+async function analyze0(){
   const h=hist();if(!h.length)return;resetVars();
   const ag=st.analGen=(st.analGen||0)+1;
   const eng=getAnal();await eng.ready;

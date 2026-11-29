@@ -1103,6 +1103,7 @@ html::-webkit-scrollbar-thumb:hover {
   stroke-width: 2;
 }
 .pl-move-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1136,7 +1137,22 @@ html::-webkit-scrollbar-thumb:hover {
   font-size: 12px;
 }
 .pl-explain-body {
-  margin-bottom: 10px;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin-top: 4px;
+  border-radius: 9px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgba(0,0,0,.35);
+}
+.pl-explain-body .ex-t {
+  margin-top: 0;
+}
+.pl-explain-body:has(.ex-k) {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
 }
 .pl-explain-body:empty {
   display: none;
