@@ -202,11 +202,22 @@ function renderAnal(){
   {const el=$("plCands");if(el.innerHTML!==cand)el.innerHTML=cand}}
   renderExplain();
   const metrics=[['bril','Brilliant'],['great','Great'],['best','Best'],['good','Good'],['inacc','Inaccuracies'],['blun','Blunders']];
-  const sides=[["White","w"],["Black","b"]];
-  const rows=sides.map(([label,color])=>{const counts=Object.fromEntries(metrics.map(([key])=>[key,0]));for(let i=1;i<=n;i++)if(h[i-1].color===color&&counts[a.cls[i]]!==undefined)counts[a.cls[i]]++;const player=(st.vs&&st.vs[color])||(st.hd&&st.hd[label])||(st.mode==="play"&&st.user!==color?`Stockfish (${st.gameElo||st.elo})`:"You");return {label,color,player,counts}});
-  $("plSum").innerHTML=`<div class="pl-sum-frame"><table class="pl-sum-table"><thead><tr><th aria-label="Player"></th>${metrics.map(([key,name])=>`<th class="${key}" title="${name}"><span class="pl-sum-label">${name}</span></th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><th class="${r.color==="w"?"pw":"pb"}" title="${esc(r.player)}">${esc(r.player)}</th>${metrics.map(([key])=>`<td class="${key}">${r.counts[key]}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const sides=[["White","w"],["Black","b"]],AC=gameAcc(a,h);
+  const rows=sides.map(([label,color])=>{const counts=Object.fromEntries(metrics.map(([key])=>[key,0]));for(let i=1;i<=n;i++)if(h[i-1].color===color&&counts[a.cls[i]]!==undefined)counts[a.cls[i]]++;const player=(st.vs&&st.vs[color])||(st.hd&&st.hd[label])||(st.mode==="play"&&st.user!==color?`Stockfish (${st.gameElo||st.elo})`:"You");return {label,color,player,counts,acc:AC[color]}});
+  $("plSum").innerHTML=`<div class="pl-sum-frame"><table class="pl-sum-table"><thead><tr><th aria-label="Player"></th><th class="acc" title="Accuracy"><span class="pl-sum-label">Accuracy</span></th>${metrics.map(([key,name])=>`<th class="${key}" title="${name}"><span class="pl-sum-label">${name}</span></th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><th class="${r.color==="w"?"pw":"pb"}" title="${esc(r.player)}">${esc(r.player)}</th><td class="acc">${r.acc==null?"–":r.acc.toFixed(1)}</td>${metrics.map(([key])=>`<td class="${key}">${r.counts[key]}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
+// Accuracy (Lichess formula): win% per position, per-move accuracy, then mean of volatility-weighted and harmonic means.
+function gameAcc(a,h){
+  const n=h.length,W=[];for(let i=0;i<=n;i++){const e=a[i]||{cp:0};W.push(e.mate!==undefined?(e.cp>0?100:0):50+50*(2/(1+Math.exp(-0.00368208*Math.max(-1000,Math.min(1000,e.cp))))-1))}
+  const ws=Math.max(2,Math.min(8,Math.floor(n/10))),wins=[];for(let k=0;k<ws-2;k++)wins.push(W.slice(0,ws));for(let k=0;k+ws<=W.length;k++)wins.push(W.slice(k,k+ws));if(!wins.length)wins.push(W);
+  const sd=x=>{const m=x.reduce((s,v)=>s+v,0)/x.length;return Math.sqrt(x.reduce((s,v)=>s+(v-m)**2,0)/x.length)};
+  const out={};["w","b"].forEach(c=>{let sw=0,swa=0,inv=0,k=0;
+    for(let i=0;i<n;i++){if(h[i].color!==c)continue;const b=c==="w"?W[i]:100-W[i],af=c==="w"?W[i+1]:100-W[i+1];
+      const acc=Math.max(0,Math.min(100,103.1668100711649*Math.exp(-0.04354415386753951*Math.max(0,b-af))-3.166924740191411+1)),wt=Math.max(0.5,Math.min(12,sd(wins[Math.min(i,wins.length-1)])));
+      sw+=wt;swa+=wt*acc;inv+=acc>0?1/acc:Infinity;k++}
+    out[c]=k?(swa/sw+(inv===Infinity?0:k/inv))/2:null});
+  return out}
 const RES=()=>/you win/i.test(st.over)?(st.user==="w"?"1-0":"0-1"):/engine wins|you resigned/i.test(st.over)?(st.user==="w"?"0-1":"1-0"):/draw/i.test(st.over)?"1/2-1/2":"*";
 function buildPgn(){
   const h=hist(),d=new Date(),dt=`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`;
@@ -628,13 +639,14 @@ const fit=()=>{
   const narrow=innerWidth<=900;
   const wrap=document.querySelector(".wrap"),pb=parseFloat(getComputedStyle(wrap).paddingBottom)||0;
   const top=L.getBoundingClientRect().top+(getComputedStyle(L).position==="sticky"?0:scrollY);
-  const avail=root.clientWidth-(narrow?0:300+12+25)-72;
-  let w=Math.floor(Math.min(avail,narrow?avail:innerHeight-top-pb-4));
-  w=Math.max(240,w);L.style.width=w+72+"px";requestAnimationFrame(()=>{const bw=B.getBoundingClientRect().width;B.style.setProperty("--bs",Math.round(bw/8*.42)+"px")});
-  if(!narrow&&st.phase!=="setup"){side.style.height=L.getBoundingClientRect().height+"px";const o=document.documentElement.scrollHeight-innerHeight;if(o>0){L.style.width=Math.max(240,w-o)+72+"px";side.style.height=L.getBoundingClientRect().height+"px"}}
+  const ex=L.offsetWidth-B.offsetWidth,avail=root.clientWidth-(narrow?0:300+8+13)-ex;
+  let w=Math.floor(Math.min(avail,narrow?avail:innerHeight-top-pb));
+  w=Math.max(240,w);L.style.width=w+ex+"px";requestAnimationFrame(()=>{const bw=B.getBoundingClientRect().width;B.style.setProperty("--bs",Math.round(bw/8*.42)+"px")});
+  if(!narrow&&st.phase!=="setup"){side.style.height=L.getBoundingClientRect().height+"px";const o=document.documentElement.scrollHeight-innerHeight;if(o>0){L.style.width=Math.max(240,w-o)+ex+"px";side.style.height=L.getBoundingClientRect().height+"px"}}
   MV.scrollTop=mst;
 };
 addEventListener("resize",fit);
+addEventListener("load",fit);if(document.fonts)document.fonts.ready.then(fit);if(window.ResizeObserver){const ro=new ResizeObserver(()=>requestAnimationFrame(fit));document.querySelectorAll("header,.tabs").forEach(x=>ro.observe(x))}
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>requestAnimationFrame(fit)));
 const origRender=render;
 render=function(){origRender();updLinesOpts();requestAnimationFrame(fit)};
