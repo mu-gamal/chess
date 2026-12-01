@@ -261,7 +261,7 @@ function storeImport(){
   const m=/^(\d{4})\.(\d{2})\.(\d{2})$/.exec(st.hd.Date||""),id=Date.now();
   a.unshift({id,kind:"pgn",date:m?new Date(+m[1],+m[2]-1,+m[3]).getTime():id,white:W,black:Bk,res,startFen:st.startFen,moves:mv,times:st.times.slice()});saveGames(a);st.gid=id;return null;
 }
-function setLastWin(){const g=loadGames().filter(g=>!g.kind&&g.elo&&g.res===(g.user==="w"?"1-0":"0-1")).sort((a,b)=>b.elo-a.elo)[0],e=g?Math.min(3100,g.elo+100):1000;st.elo=e;$("plStr").value=e;$("plElo").textContent=e;updAv();$("plLw").textContent=g?`Best win: ${g.elo}`:""}
+function setLastWin(){if(E){try{const v=+localStorage.getItem("cc_eng_elo");if(v>=1000&&v<=3100){st.elo=v;$("plStr").value=v;$("plElo").textContent=v;updAv()}}catch(e){}return}const g=loadGames().filter(g=>!g.kind&&g.elo&&g.res===(g.user==="w"?"1-0":"0-1")).sort((a,b)=>b.elo-a.elo)[0],e=g?Math.min(3100,g.elo+100):1000;st.elo=e;$("plStr").value=e;$("plElo").textContent=e;updAv();$("plLw").textContent=g?`Best win: ${g.elo}`:""}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
 const vsH=(w,b)=>`<span class="pw">${esc(w)}</span> vs <span class="pb">${esc(b)}</span>`;
 const tier=e=>e<1400?{n:"Rookie",p:"P",e:"🙂",c:"#5a9e4b"}:e<1800?{n:"Intermediate",p:"N",e:"😄",c:"#3f7fc4"}:e<2300?{n:"Advanced",p:"R",e:"😏",c:"#8a5cc7"}:{n:"Beast",p:"Q",e:"😈",c:"#d0453a"};
@@ -640,7 +640,7 @@ addEventListener("keydown",e=>{if(!root.closest(".tabpane").classList.contains("
 const seg=(id,cb)=>$(id).querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{$(id).querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));cb(b.dataset.v)}));
 seg("plColor",v=>{st.colorPick=v});
 if(!E)seg("plTc",v=>{st.tc=v});
-$("plStr").addEventListener("input",e=>{st.elo=+e.target.value;$("plElo").textContent=st.elo;updAv()});
+$("plStr").addEventListener("input",e=>{st.elo=+e.target.value;if(E)try{localStorage.setItem("cc_eng_elo",st.elo)}catch(x){}$("plElo").textContent=st.elo;updAv()});
 $("plNew").addEventListener("click",E?startMatch:newGame);
 if(E)$("plGList").addEventListener("toggle",e=>{const b=e.target.closest&&e.target.closest("[data-bid]");if(b)b.open?openB.add(+b.dataset.bid):openB.delete(+b.dataset.bid)},true);
 if(E)$("plGClr").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
