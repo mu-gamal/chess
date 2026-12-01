@@ -13,14 +13,14 @@ const st={game:new Chess(),user:"w",colorPick:"r",tc:"none",elo:1000,flip:false,
 root.innerHTML=`<div class="pl-left"><div class="pl-wrap" id="plWrap"><div class="pl-eval" id="plEval"><div class="w"></div><div class="v"></div></div><div class="board pl-b" id="plB"></div><div class="pl-promo" id="plPromo"></div></div>
 <div class="pl-tools"><div class="pl-tbtn"><button id="plGear" title="Settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.3 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.3 2.6h4l.3-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button><button id="plFlip" title="Flip board"><svg viewBox="0 0 24 24"><path d="M7 3 3 7h3v9h2V7h3zM17 21l4-4h-3V8h-2v9h-3z"/></svg></button></div>
 <div class="pl-pop" id="plPop"><label><span>Sound</span><input type="checkbox" id="plSound"></label><label><span>Show legal moves</span><input type="checkbox" id="plLegal"></label><label><span>Evaluation bar</span><input type="checkbox" id="plEvalOn"></label><label><span>Wood board</span><input type="checkbox" id="plWood"></label><label><span>Move icons on board</span><input type="checkbox" id="plBadges"></label><label><span>Suggested moves</span><select id="plLines"></select></label><label><span>Level icons</span><select id="plIcons"><option value="pieces">Pieces</option><option value="emoji">Emoji</option></select></label></div><div class="pl-cap" id="plCapT"></div><div class="pl-cap bot" id="plCapB"></div></div></div>
-<div class="pl-side" id="plSide">
+<div class="pl-split" id="plSplit"></div><div class="pl-side" id="plSide">
 <div id="plSetup" class="pl-sec">
 <div class="pl-card"><div class="pl-lbl">Play as</div><div class="seg" id="plColor"><button data-v="w">White</button><button data-v="r" class="on">Random</button><button data-v="b">Black</button></div></div>
 ${E?"":`<div class="pl-card"><div class="pl-lbl">Time control</div><div class="seg" id="plTc"><button data-v="none" class="on">No clock</button><button data-v="10+5">10+5</button><button data-v="15+10">15+10</button></div></div>`}
 <div class="pl-card"><div class="pl-lbl">${E?"Stockfish strength":"Engine strength"} <span class="pl-evr"><span id="plAv"></span><span id="plElo">1000</span></span></div><input type="range" id="plStr" min="1000" max="3100" step="100" value="1000"><div class="pl-ticks"><span>1000</span><span class="pl-lw" id="plLw"></span><span>3100</span></div></div>
 ${E?`<div class="pl-card"><div class="pl-lbl">Rules</div><div class="tscroll"><table class="eng-rules"><thead><tr><th>#</th><th>Rule</th><th>Tier</th><th>Weight</th><th>On</th></tr></thead><tbody id="plRules"></tbody></table></div></div><div class="pl-card"><div class="pl-lbl">Match</div><div class="eng-row"><span>Games</span><input class="pl-in" id="plGames" type="number" min="1" max="500" value="10"></div><div class="eng-row"><span>Search depth</span><div class="seg" id="plDepth"><button data-v="1">1</button><button data-v="2" class="on">2</button><button data-v="3">3</button></div></div></div>`:""}<button class="pl-btn main" id="plNew">${E?"Start match":"Start game"}</button>${E?`<div class="pl-card" id="plMatchS"></div>`:""}
 ${E?"":`<div class="pl-card" id="plAnaCard"><div class="pl-lbl">Analyze</div><textarea class="pl-in" id="plImp" rows="3" spellcheck="false" placeholder="Paste PGN or FEN"></textarea><div class="pl-err" id="plImpErr"></div><button class="pl-btn" id="plImpGo">Analyze</button></div>`}
-<div class="pl-card" id="plSaved"><div class="pl-lbl">Saved games <span id="plGCnt"></span></div><div class="pl-glist" id="plGList"></div></div>
+<div class="pl-card" id="plSaved"><div class="pl-lbl"><div>Saved games <span id="plGCnt"></span></div>${E?`<div class="eng-clr" id="plGClr"></div>`:""}</div><div class="pl-glist" id="plGList"></div></div>
 </div>
 <div id="plGame" class="pl-sec">
 <div class="pl-clocks" id="plClocks"><div class="pl-clock" id="plClkTop"><span class="n"></span><span class="t"></span></div><div class="pl-clock" id="plClkBot"><span class="n"></span><span class="t"></span></div></div>
@@ -262,8 +262,9 @@ const vsH=(w,b)=>`<span class="pw">${esc(w)}</span> vs <span class="pb">${esc(b)
 const tier=e=>e<1400?{n:"Rookie",p:"P",e:"🙂",c:"#5a9e4b"}:e<1800?{n:"Intermediate",p:"N",e:"😄",c:"#3f7fc4"}:e<2300?{n:"Advanced",p:"R",e:"😏",c:"#8a5cc7"}:{n:"Beast",p:"Q",e:"😈",c:"#d0453a"};
 const eAv=e=>{const t=tier(e);return SET.icons==="emoji"?`<span class="eav emo" style="background:${t.c}" title="${t.n}">${t.e}</span>`:`<span class="eav" style="background:${t.c}" title="${t.n}"><img src="${PIECES[t.p]}" alt=""></span>`};
 function updAv(){const e=st.elo;$("plAv").innerHTML=`${eAv(e)}<span class="eavn">${tier(e).n}</span>`}
+let clrAsk=false;
 function renderSaved(){
-  const a=loadGames(),box=$("plSaved");box.style.display=a.length?"":"none";if(!a.length)return;$("plGCnt").textContent=a.length;
+  const a=loadGames(),box=$("plSaved");box.style.display=a.length?"":"none";if(!a.length)return;$("plGCnt").textContent=a.length;if(E)$("plGClr").innerHTML=clrAsk?`<span class="gq">Delete all?</span><button class="pl-btn gy" data-cy="1">Delete</button><button class="pl-btn gn" data-cn="1">Cancel</button>`:`<button class="pl-btn gn" data-cl="1">Clear</button>`;
   $("plGList").innerHTML=a.map(g=>{if(g.kind==="pgn"){const d=new Date(g.date),rs=g.res==="1/2-1/2"?"½":g.res==="*"?"–":g.res;
       return `<div class="pl-gi" data-gid="${g.id}"><span class="gr gr-p">${rs}</span><span class="gm">${vsH(g.white,g.black)} · ${Math.ceil(g.moves.length/2)} move${Math.ceil(g.moves.length/2)===1?"":"s"}</span><span class="gd">${d.getDate()} ${d.toLocaleString("en",{month:"short"})}</span>${delAsk===g.id?`<span class="gq">Delete?</span><button class="pl-btn gy" data-yes="${g.id}">Delete</button><button class="pl-btn gn" data-no="1">Cancel</button>`:`<button class="gx" data-del="${g.id}" title="Delete">×</button>`}</div>`}
     const win=g.res===(g.user==="w"?"1-0":"0-1"),r=g.res==="1/2-1/2"?"d":g.res==="*"?"u":win?"w":"l";const d=new Date(g.date);
@@ -627,6 +628,9 @@ seg("plColor",v=>{st.colorPick=v});
 if(!E)seg("plTc",v=>{st.tc=v});
 $("plStr").addEventListener("input",e=>{st.elo=+e.target.value;$("plElo").textContent=st.elo;updAv()});
 $("plNew").addEventListener("click",E?startMatch:newGame);
+if(E)$("plGClr").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.cl)clrAsk=true;else if(t.dataset.cn)clrAsk=false;else if(t.dataset.cy){try{const dl=JSON.parse(localStorage.getItem(gk+"_del")||"[]");loadGames().forEach(g=>dl.push(g.id));localStorage.setItem(gk+"_del",JSON.stringify(dl))}catch(er){}saveGames([]);clrAsk=false}
+  renderSaved()});
 if(!E){$("plImp").addEventListener("input",()=>{$("plImpErr").textContent=""});$("plImpGo").addEventListener("click",importGame);}
 $("plGList").addEventListener("click",e=>{const d=e.target.closest("[data-del]");if(d){delAsk=+d.dataset.del;renderSaved();return}const y=e.target.closest("[data-yes]");if(y){const gid=+y.dataset.yes;saveGames(loadGames().filter(g=>g.id!==gid));try{const dl=JSON.parse(localStorage.getItem(gk+"_del")||"[]");dl.push(gid);localStorage.setItem(gk+"_del",JSON.stringify(dl))}catch(er){}delAsk=null;renderSaved();return}if(e.target.closest("[data-no]")){delAsk=null;renderSaved();return}if(delAsk!==null){delAsk=null;renderSaved();return}const r=e.target.closest("[data-gid]");if(r)openSaved(+r.dataset.gid)});
 $("plCopy").addEventListener("click",async()=>{const t=buildPgn(),b=$("plCopy");let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{ok=document.execCommand("copy")}catch(e2){}ta.remove()}
@@ -663,6 +667,11 @@ if(E){
   seg("plDepth",v=>{st.depth=+v});
 }
 
+const BWK="cc_bw_"+rootId,bwGet=()=>{try{return +localStorage.getItem(BWK)||0}catch(e){return 0}};
+{const sp=$("plSplit");sp.addEventListener("dblclick",()=>{try{localStorage.removeItem(BWK)}catch(e){}fit()});sp.addEventListener("pointerdown",e=>{e.preventDefault();sp.setPointerCapture(e.pointerId);sp.classList.add("on");const x0=e.clientX,w0=B.offsetWidth;
+  const mv=ev=>{const w=Math.max(240,Math.round(w0+ev.clientX-x0));try{localStorage.setItem(BWK,w)}catch(er){}fit()};
+  const up=()=>{sp.classList.remove("on");sp.removeEventListener("pointermove",mv);sp.removeEventListener("pointerup",up);sp.removeEventListener("pointercancel",up)};
+  sp.addEventListener("pointermove",mv);sp.addEventListener("pointerup",up);sp.addEventListener("pointercancel",up)})}
 const fit=()=>{
   const pane=root.closest(".tabpane");if(!pane.classList.contains("on"))return;
   const L=root.querySelector(".pl-left"),side=$("plSide"),MV=$("plMoves"),mst=MV.scrollTop;L.style.width="";side.style.height="";
@@ -670,9 +679,9 @@ const fit=()=>{
   const wrap=document.querySelector(".wrap"),pb=parseFloat(getComputedStyle(wrap).paddingBottom)||0;
   const top=L.getBoundingClientRect().top+(getComputedStyle(L).position==="sticky"?0:scrollY);
   const ex=L.offsetWidth-B.offsetWidth,avail=root.clientWidth-(narrow?0:300+8+13)-ex;
-  let w=Math.floor(Math.min(avail,narrow?avail:innerHeight-top-pb));
+  const pref=narrow?0:bwGet();let w=Math.floor(pref?Math.min(avail,pref):Math.min(avail,narrow?avail:innerHeight-top-pb));
   w=Math.max(240,w);L.style.width=w+ex+"px";requestAnimationFrame(()=>{const bw=B.getBoundingClientRect().width;B.style.setProperty("--bs",Math.round(bw/8*.42)+"px")});
-  if(!narrow&&st.phase!=="setup"){side.style.height=L.getBoundingClientRect().height+"px";const o=document.documentElement.scrollHeight-innerHeight;if(o>0){L.style.width=Math.max(240,w-o)+ex+"px";side.style.height=L.getBoundingClientRect().height+"px"}}
+  if(!narrow&&st.phase!=="setup"){side.style.height=L.getBoundingClientRect().height+"px";const o=document.documentElement.scrollHeight-innerHeight;if(o>0&&!pref){L.style.width=Math.max(240,w-o)+ex+"px";side.style.height=L.getBoundingClientRect().height+"px"}}
   MV.scrollTop=mst;
 };
 addEventListener("resize",fit);

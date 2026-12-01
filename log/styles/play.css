@@ -1606,3 +1606,51 @@ header>.themebtn,.syncw {
   color: var(--muted);
   font-size: 13px;
 }
+.eng-clr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.eng-clr .gq {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.eng-clr .pl-btn {
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.eng-clr .pl-btn.gy {
+  background: #c94f4f;
+  border-color: #c94f4f;
+  color: #fff;
+}
+.pl-split {
+  width: 8px;
+  margin: 0 -8px;
+  align-self: stretch;
+  flex: none;
+  cursor: col-resize;
+  position: relative;
+  touch-action: none;
+}
+.pl-split::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background .15s;
+}
+.pl-split:hover::after, .pl-split.on::after {
+  background: var(--line);
+}
+@media(max-width:900px) {
+  .pl-split {
+    display: none;
+  }
+}
