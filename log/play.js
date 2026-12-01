@@ -275,7 +275,7 @@ function renderSaved(){
   const a=loadGames(),box=$("plSaved"),has=a.length||(E&&loadB().length);box.style.display=has?"":"none";if(!has)return;$("plGCnt").textContent=a.length;if(E)$("plGClr").innerHTML=clrAsk?`<span class="gq">Delete all?</span><button class="pl-btn gy" data-cy="1">Delete</button><button class="pl-btn gn" data-cn="1">Cancel</button>`:`<button class="pl-btn gn" data-cl="1">Clear</button>`;
   const B=E?loadB():[],inB=new Set(B.flatMap(b=>b.games||[])),byId=new Map(a.map(g=>[g.id,g]));
   $("plGList").innerHTML=B.map(b=>{const d=new Date(b.date),gs=(b.games||[]).map(x=>byId.get(x)).filter(Boolean);
-    return `<details class="eng-b" data-bid="${b.id}"${openB.has(b.id)?" open":""}><summary><span class="gd">${d.getDate()} ${d.toLocaleString("en",{month:"short"})} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}</span><span>SF <b>${b.elo}</b></span><span>Depth <b>${b.depth}</b></span><span>Games <b>${b.played}/${b.n}</b></span><span>W <b>${b.w}</b></span><span>D <b>${b.d}</b></span><span>L <b>${b.l}</b></span><span>Score <b>${b.played?Math.round((b.w+b.d/2)/b.played*1000)/10+"%":"—"}</b></span><span>Elo ≈ <b>${perfOf(b)}</b></span></summary><div class="eng-bd"><div class="eng-mut eng-brl"><div>Rules (${b.rules.length})</div>${b.rules.map(x=>`<div>${esc(x.name)}${x.weight!=null?` <b>×${x.weight}</b>`:""}</div>`).join("")}</div>${gs.map(gRow).join("")}</div></details>`}).join("")+a.filter(g=>!inB.has(g.id)).map(gRow).join("");
+    return `<details class="eng-b" data-bid="${b.id}"${openB.has(b.id)?" open":""}><summary><span class="gd">${d.getDate()} ${d.toLocaleString("en",{month:"short"})} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}</span><span>SF <b>${b.elo}</b></span><span>Depth <b>${b.depth}</b></span><span>Games <b>${b.played}/${b.n}</b></span><span>W <b>${b.w}</b></span><span>D <b>${b.d}</b></span><span>L <b>${b.l}</b></span><span>Score <b>${b.played?Math.round((b.w+b.d/2)/b.played*1000)/10+"%":"—"}</b></span><span>Elo ≈ <b>${perfOf(b)}</b></span></summary><div class="eng-bd"><div class="eng-mut eng-brl"><div>Rules (${b.rules.length})</div>${b.rules.map(x=>`<div>${esc(x.name)}${x.weight!=null?` <b>×${x.weight}</b>`:""}${x.vals?` <span class="eng-mut">P${x.vals.p} N${x.vals.n} B${x.vals.b} R${x.vals.r} Q${x.vals.q}</span>`:""}</div>`).join("")}</div>${gs.map(gRow).join("")}</div></details>`}).join("")+a.filter(g=>!inB.has(g.id)).map(gRow).join("");
 }
 const gRow=g=>{if(g.kind==="pgn"){const d=new Date(g.date),rs=g.res==="1/2-1/2"?"½":g.res==="*"?"–":g.res;
       return `<div class="pl-gi" data-gid="${g.id}"><span class="gr gr-p">${rs}</span><span class="gm">${vsH(g.white,g.black)} · ${Math.ceil(g.moves.length/2)} move${Math.ceil(g.moves.length/2)===1?"":"s"}</span><span class="gd">${d.getDate()} ${d.toLocaleString("en",{month:"short"})}</span>${delAsk===g.id?`<span class="gq">Delete?</span><button class="pl-btn gy" data-yes="${g.id}">Delete</button><button class="pl-btn gn" data-no="1">Cancel</button>`:`<button class="gx" data-del="${g.id}" title="Delete">×</button>`}</div>`}
@@ -371,7 +371,7 @@ function ruleMove(){
     const r=e.data.r;st.thinking=false;if(!r){render();return}
     st.rx={san:r.san,score:r.score,mate:r.mate,parts:r.parts,nodes:r.nodes,excluded:r.excluded};
     applied(st.game.move(r.move))};
-  w.postMessage({id,startFen:st.startFen,sans:hist().map(m=>m.san),depth:st.depth,cfg:RuleEngine.rules.filter(r=>!r.fixed).map(r=>({id:r.id,on:r.on,weight:r.weight}))});
+  w.postMessage({id,startFen:st.startFen,sans:hist().map(m=>m.san),depth:st.depth,cfg:RuleEngine.rules.filter(r=>!r.fixed).map(r=>({id:r.id,on:r.on,weight:r.weight,vals:r.vals}))});
 }
 async function maybeEngine(){
   if(st.mode!=="play"||st.over)return;
@@ -663,7 +663,7 @@ const modal=$("plModal");rsB.addEventListener("click",e=>{e.stopPropagation();if
 $("plMNo").addEventListener("click",()=>modal.classList.remove("on"));document.addEventListener("pointerdown",e=>{if(!e.target.closest(".pl-rsw"))modal.classList.remove("on")},true);
 $("plMYes").addEventListener("click",()=>{modal.classList.remove("on");if(!st.over)finish("You resigned, engine wins")});
 $("plAnalyze").addEventListener("click",analyze);
-function startMatch(){st.match={id:Date.now(),n:Math.max(1,Math.min(500,+$("plGames").value||1)),played:0,w:0,d:0,l:0,elo:st.elo,depth:st.depth,first:st.colorPick,on:true,games:[],rules:RuleEngine.rules.filter(r=>!r.fixed&&r.on).map(r=>r.kind?{name:r.name}:{name:r.name,weight:r.weight})};putB(st.match);newGame()}
+function startMatch(){st.match={id:Date.now(),n:Math.max(1,Math.min(500,+$("plGames").value||1)),played:0,w:0,d:0,l:0,elo:st.elo,depth:st.depth,first:st.colorPick,on:true,games:[],rules:RuleEngine.rules.filter(r=>!r.fixed&&r.on).map(r=>r.kind?{name:r.name}:{name:r.name,weight:r.weight,vals:r.vals})};putB(st.match);newGame()}
 function matchNext(){const M=st.match;if(!M||!M.on)return;const R=RES();M.played++;if(R===(st.user==="w"?"1-0":"0-1"))M.w++;else if(R==="1/2-1/2")M.d++;else M.l++;if(st.gid)M.games.push(st.gid);putB(M);renderSaved();
   if(M.played<M.n)setTimeout(()=>{if(M.on&&st.match===M)newGame()},1500);else M.on=false}
 const matchHtml=()=>{const M=st.match,s=M.played?(M.w+M.d/2)/M.played:0,perf=perfOf(M);
@@ -675,10 +675,10 @@ function renderEng(){
   ["plMatch","plMatchS"].forEach(id=>{const el=$(id);el.style.display=st.match?"":"none";if(st.match)el.innerHTML=matchHtml()});
   const rx=$("plRx");rx.style.display=st.mode==="play"&&st.phase==="game"?"":"none";rx.innerHTML=rxHtml();
 }
-function renderRules(){$("plRules").innerHTML=RuleEngine.rules.map((r,i)=>`<tr${r.fixed?' class="fx"':""}><td>${i+1}</td><td>${esc(r.name)}</td><td>${r.tier}</td><td>${r.fixed||r.kind?"—":`<input class="pl-in eng-w" type="number" step="1" data-w="${i}" value="${r.weight}">`}</td><td><input type="checkbox" data-on="${i}" ${r.fixed||r.on?"checked":""} ${r.fixed?"disabled":""}></td></tr>`).join("")}
+function renderRules(){$("plRules").innerHTML=RuleEngine.rules.map((r,i)=>`<tr${r.fixed?' class="fx"':""}><td>${i+1}</td><td>${esc(r.name)}${r.vals?`<div class="eng-vals">${[..."pnbrq"].map(k=>`<label>${k.toUpperCase()}<input class="pl-in" type="number" step="0.05" data-i="${i}" data-v="${k}" value="${r.vals[k]}"></label>`).join("")}</div>`:""}</td><td>${r.tier}</td><td>${r.fixed||r.kind?"—":`<input class="pl-in eng-w" type="number" step="1" data-w="${i}" value="${r.weight}">`}</td><td><input type="checkbox" data-on="${i}" ${r.fixed||r.on?"checked":""} ${r.fixed?"disabled":""}></td></tr>`).join("")}
 if(E){
   renderRules();
-  $("plRules").addEventListener("change",e=>{const t=e.target,R=RuleEngine.rules;if(t.dataset.w!=null&&isFinite(parseFloat(t.value)))R[+t.dataset.w].weight=parseFloat(t.value);else if(t.dataset.on!=null)R[+t.dataset.on].on=t.checked;RuleEngine.save()});
+  $("plRules").addEventListener("change",e=>{const t=e.target,R=RuleEngine.rules;if(t.dataset.w!=null&&isFinite(parseFloat(t.value)))R[+t.dataset.w].weight=parseFloat(t.value);else if(t.dataset.v!=null){if(isFinite(parseFloat(t.value)))R[+t.dataset.i].vals[t.dataset.v]=parseFloat(t.value)}else if(t.dataset.on!=null)R[+t.dataset.on].on=t.checked;RuleEngine.save()});
   seg("plDepth",v=>{st.depth=+v});
 }
 

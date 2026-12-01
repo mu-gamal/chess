@@ -3,7 +3,7 @@ self.window=self;
 importScripts("lib/chess.min.js","rules.js"+self.location.search);
 onmessage=e=>{
   const {id,startFen,sans,depth,cfg}=e.data,R=self.RuleEngine.rules;
-  cfg.forEach(c=>{const r=R.find(x=>x.id===c.id);if(r){r.on=c.on;if(c.weight!=null)r.weight=c.weight}});
+  cfg.forEach(c=>{const r=R.find(x=>x.id===c.id);if(r){r.on=c.on;if(c.weight!=null)r.weight=c.weight;if(c.vals&&r.vals)Object.assign(r.vals,c.vals)}});
   let r=null;
   try{const g=new self.ChessLib.Chess(startFen);sans.forEach(s=>g.move(s));r=self.RuleEngine.best(g,depth)}catch(err){}
   postMessage({id,r});
