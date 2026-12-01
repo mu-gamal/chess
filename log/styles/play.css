@@ -1,6 +1,7 @@
 /* Play screen and its controls */
 
-.wrap:has(.tabpane[data-t=play].on) {
+.wrap:has(.tabpane[data-t=play].on),
+.wrap:has(.tabpane[data-t=engine].on) {
   padding-bottom: 8px;
 }
 .play {
@@ -1545,4 +1546,63 @@ header>.themebtn,.syncw {
   vertical-align: middle;
   width: 18px;
   height: 18px;
+}
+
+/* Engine tab */
+.eng-rules, .eng-rx {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.eng-rules th, .eng-rules td, .eng-rx td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+.eng-rules th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.eng-rules tr.fx td {
+  color: var(--muted);
+}
+.eng-rules .eng-w {
+  width: 70px;
+  margin: 0;
+  padding: 4px 6px;
+}
+.eng-rx td:last-child {
+  text-align: right;
+  font-family: ui-monospace,Menlo,monospace;
+  white-space: nowrap;
+}
+.eng-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.eng-row .pl-in {
+  width: 90px;
+  margin: 0;
+}
+.eng-row .seg {
+  width: 150px;
+}
+.eng-res {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.eng-res b {
+  color: var(--text);
+}
+.eng-mut {
+  color: var(--muted);
+  font-size: 13px;
 }

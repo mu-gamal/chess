@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chess</title>
 <link rel="icon" id="favicon" href="">
-<link rel="stylesheet" href="styles/base.css?v=bf905c65">
-<link rel="stylesheet" href="styles/sections.css?v=bf905c65">
-<link rel="stylesheet" href="styles/training.css?v=bf905c65">
-<link rel="stylesheet" href="styles/play.css?v=bf905c65">
-<script src="sync.js?v=bf905c65"></script>
+<link rel="stylesheet" href="styles/base.css?v=e0b4b1d3">
+<link rel="stylesheet" href="styles/sections.css?v=e0b4b1d3">
+<link rel="stylesheet" href="styles/training.css?v=e0b4b1d3">
+<link rel="stylesheet" href="styles/play.css?v=e0b4b1d3">
+<script src="sync.js?v=e0b4b1d3"></script>
 <script>try{if(localStorage.getItem("cc_theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 </head>
 <body>
@@ -37,9 +37,9 @@
   <!-- AppContent: populated by the existing renderer -->
   <div id="app"></div>
 </div>
-<script src="pieces.js?v=bf905c65"></script>
-<script src="data.js?v=bf905c65"></script>
-<script src="evals.js?v=bf905c65"></script>
+<script src="pieces.js?v=e0b4b1d3"></script>
+<script src="data.js?v=e0b4b1d3"></script>
+<script src="evals.js?v=e0b4b1d3"></script>
 <script>
 const ST={done:"Done",active:"In progress",pending:"Pending"};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -106,7 +106,7 @@ function render(L){
   }
 
   document.getElementById("logo").src=PIECES.P;{const sh=()=>{const hd=document.querySelector("header"),tb=document.querySelector(".tabs"),r=document.documentElement.style;if(hd)r.setProperty("--hh",hd.offsetHeight+"px");if(tb)r.setProperty("--th",tb.offsetHeight+"px")};sh();addEventListener("resize",sh);addEventListener("load",sh)}document.getElementById("themeBtn").addEventListener("click",()=>{const d=document.documentElement,dk=d.dataset.theme!=="dark";if(dk)d.dataset.theme="dark";else delete d.dataset.theme;try{localStorage.setItem("cc_theme",dk?"dark":"purple")}catch(e){}});document.getElementById("favicon").href=PIECES.P;let tab="training";try{tab=localStorage.getItem("cc_tab")||"training"}catch(e){}
-  document.getElementById("app").innerHTML=`<nav class="tabs">${(()=>{const k=[...new Set(["Thinking Process","Opening","Middlegame","Endgame"].flatMap(SK))];const ws=a=>a.reduce((t,x)=>t+(W[x]||1),0),wt=ws(k),dk=k.filter(M),ik=k.filter(x=>!M(x)&&IP.has(x)),d=dk.length,ip=ik.length,pc=Math.round(ws(dk)/wt*1000)/10,pq=Math.round((ws(dk)+ws(ik))/wt*1000)/10;return `<button data-t="training" class="tprog" style="--p:${pc}%;--q:${pq}%">Training<span class="tcnt">${d}/${k.length} · ${pc}%${ip?` · ${ip} in progress`:""}</span></button>`})()}<button data-t="research">Research</button><button data-t="play">Play</button></nav><div class="tabpane" data-t="training"><div class="daily goals"><b>Goals</b><span class="gnext"><span class="gs">1 Oct 2026<i>→</i><strong>1 Oct 2027</strong></span><u></u><span class="gs"><em>FIDE</em>0<i>→</i><strong>1800</strong></span><u></u><span class="gs"><em>Online</em>1600<i>→</i><strong>2600</strong></span></span></div><div class="daily goals"><b>Big goals</b><span>World #1</span><span>Beat the engine</span><span>Solve chess</span></div><div class="daily"><b>Daily</b><span>3 rapid games (10+5 or 15+10)</span><span>Analyze at least 1 of them</span><span>10 puzzles minimum</span><span>2 items from Training</span></div>${h}</div><div class="tabpane" data-t="research">${research}</div><div class="tabpane" data-t="play"><div class="play" id="play"></div></div>`;
+  document.getElementById("app").innerHTML=`<nav class="tabs">${(()=>{const k=[...new Set(["Thinking Process","Opening","Middlegame","Endgame"].flatMap(SK))];const ws=a=>a.reduce((t,x)=>t+(W[x]||1),0),wt=ws(k),dk=k.filter(M),ik=k.filter(x=>!M(x)&&IP.has(x)),d=dk.length,ip=ik.length,pc=Math.round(ws(dk)/wt*1000)/10,pq=Math.round((ws(dk)+ws(ik))/wt*1000)/10;return `<button data-t="training" class="tprog" style="--p:${pc}%;--q:${pq}%">Training<span class="tcnt">${d}/${k.length} · ${pc}%${ip?` · ${ip} in progress`:""}</span></button>`})()}<button data-t="research">Research</button><button data-t="play">Play</button><button data-t="engine">Engine</button></nav><div class="tabpane" data-t="training"><div class="daily goals"><b>Goals</b><span class="gnext"><span class="gs">1 Oct 2026<i>→</i><strong>1 Oct 2027</strong></span><u></u><span class="gs"><em>FIDE</em>0<i>→</i><strong>1800</strong></span><u></u><span class="gs"><em>Online</em>1600<i>→</i><strong>2600</strong></span></span></div><div class="daily goals"><b>Big goals</b><span>World #1</span><span>Beat the engine</span><span>Solve chess</span></div><div class="daily"><b>Daily</b><span>3 rapid games (10+5 or 15+10)</span><span>Analyze at least 1 of them</span><span>10 puzzles minimum</span><span>2 items from Training</span></div>${h}</div><div class="tabpane" data-t="research">${research}</div><div class="tabpane" data-t="play"><div class="play" id="play"></div></div><div class="tabpane" data-t="engine"><div class="play" id="engine"></div></div>`;
   const setTab=t=>{document.querySelectorAll(".tabs button,.tabpane").forEach(x=>x.classList.toggle("on",x.dataset.t===t));try{localStorage.setItem("cc_tab",t)}catch(e){}};
   document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.t)));
   setTab(tab);
@@ -118,6 +118,7 @@ render(window.LOG);
 </script>
 <script src="lib/chess.min.js"></script>
 <script src="lib/openings.js"></script>
-<script src="play.js?v=bf905c65"></script>
+<script src="rules.js?v=e0b4b1d3"></script>
+<script src="play.js?v=e0b4b1d3"></script>
 </body>
 </html>
