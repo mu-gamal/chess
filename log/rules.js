@@ -12,19 +12,31 @@ const REACH=(()=>{const ok=(r,c)=>r>=0&&r<8&&c>=0&&c<8,T={};
     T.n.push(jump(r,c,ND));T.k.push(jump(r,c,[...RD,...BD]));T.p.push((c>0)+(c<7));}
   return T})();
 // Legal moves count for color c on the real board, whoever is to move (null move when it's the other side's turn).
-const cnt=g=>g._moves?g._moves().length:g.moves().length;
-const movesOf=(g,c)=>{if(g.turn()===c)return cnt(g);
-  try{g.move(null);const n=cnt(g);g.undo();return n}catch(e){}
-  const f=g.fen().split(" ");f[1]=c;f[3]="-";try{return cnt(new window.ChessLib.Chess(f.join(" ")))}catch(e){return 0}};
+const cnt=(g,o)=>g._moves?g._moves(o).length:g.moves(o).length;
+const movesOf=(g,c,o)=>{if(g.turn()===c)return cnt(g,o);
+  try{g.move(null);const n=cnt(g,o);g.undo();return n}catch(e){}
+  const f=g.fen().split(" ");f[1]=c;f[3]="-";try{return cnt(new window.ChessLib.Chess(f.join(" ")),o)}catch(e){return 0}};
+const opp=c=>c==="w"?"b":"w",sg=c=>c==="w"?1:-1;
+// Endgame: the opponent has 5 or fewer pieces and pawns besides the king.
+const endgame=(g,me)=>{let n=0;for(const row of g.board())for(const p of row)if(p&&p.color!==me&&p.type!=="k")n++;return n<=5};
+const kingSq=(g,c)=>{const b=g.board();for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=b[r][f];if(p&&p.type==="k"&&p.color===c)return [r,f]}return null};
 // tier 1 = decisive chess laws (always on), tier 2+ = weighted rules summed into the score.
 // fn(g,ctx) returns (ctx.me = the rules engine color) a value from White's point of view; score = value * weight (centipawns).
 const RULES=[
   {id:"mate",name:"Checkmate = win",tier:1,fixed:true},
   {id:"draw",name:"Stalemate, repetition, 50-move, insufficient material = draw",tier:1,fixed:true},
+  {id:"x_hanging",name:"Exclude: moves that leave one of my pieces or pawns attacked with no defender",tier:"Exclude",kind:"exclude",on:true,
+    test:(g,me)=>{const b=g.board();for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=b[r][f];if(!p||p.color!==me||p.type==="k")continue;const sq="abcdefgh"[f]+(8-r);if(g.attackers(sq,opp(me)).length&&!g.attackers(sq,me).length)return true}return false}},
   {id:"reach",name:"Reach: squares each piece covers from its square on an empty board",tier:2,weight:100,on:true,
     fn:g=>{let s=0;g.board().forEach((row,r)=>row.forEach((p,c)=>{if(p)s+=(p.color==="w"?1:-1)*REACH[p.type][r*8+c]}));return s}},
   {id:"mobility",name:"Mobility: number of legal moves available to my pieces",tier:2,weight:100,on:true,
     fn:(g,ctx)=>(ctx.me==="w"?1:-1)*movesOf(g,ctx.me)},
+  {id:"eg_pawn",name:"Endgame: my pawns closer to promotion (squares advanced)",tier:2,weight:100,on:true,
+    fn:(g,ctx)=>{if(!endgame(g,ctx.me))return 0;let s=0;g.board().forEach((row,r)=>row.forEach(p=>{if(p&&p.type==="p"&&p.color===ctx.me)s+=ctx.me==="w"?6-r:r-1}));return sg(ctx.me)*s}},
+  {id:"eg_kmoves",name:"Endgame: opponent king legal moves (fewer is better)",tier:2,weight:100,on:true,
+    fn:(g,ctx)=>endgame(g,ctx.me)?-sg(ctx.me)*movesOf(g,opp(ctx.me),{piece:"k"}):0},
+  {id:"eg_kdist",name:"Endgame: distance between the kings (closer is better)",tier:2,weight:100,on:true,
+    fn:(g,ctx)=>{if(!endgame(g,ctx.me))return 0;const a=kingSq(g,"w"),b=kingSq(g,"b");return a&&b?-sg(ctx.me)*Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1])):0}},
   {id:"order",name:"Tie-break: captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in their default order",tier:"Last",fixed:true},
 ];
 const KEY="cc_eng_rules";
@@ -32,7 +44,7 @@ try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");RULES.forEach(r=>{if(!r.
 const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed)c[r.id]={on:r.on,weight:r.weight}});localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
 
 const MATE=1e6,QD=4;
-const evaluate=(g,ctx)=>{let s=0;const parts=[];for(const r of RULES){if(r.fixed||!r.on)continue;const v=r.fn(g,ctx)*r.weight;s+=v;parts.push({name:r.name,v})}return {s,parts}};
+const evaluate=(g,ctx)=>{let s=0;const parts=[];for(const r of RULES){if(r.fixed||r.kind||!r.on)continue;const v=r.fn(g,ctx)*r.weight;s+=v;parts.push({name:r.name,v})}return {s,parts}};
 const pri=m=>(m.captured?V[m.captured]*10-V[m.piece]:-100)+(m.promotion?90:0);
 const ord=ms=>ms.sort((a,b)=>pri(b)-pri(a));
 const mv=m=>({from:m.from,to:m.to,promotion:m.promotion});
@@ -52,11 +64,14 @@ function best(g,depth){
     let bv=-Infinity;
     for(const m of ord(ms)){g.move(mv(m));const v=-nm(g,d-1,-b,-a,ply+1);g.undo();if(v>bv)bv=v;if(v>a)a=v;if(a>=b)break}
     return bv}
+  // Exclusion stage (root only): drop moves an active exclude rule rejects; if all are dropped, keep them all.
+  let root=ord(g.moves({verbose:true}));const X=RULES.filter(r=>r.kind==="exclude"&&r.on);let excluded=0;
+  if(X.length){const keep=root.filter(m=>{g.move(mv(m));const bad=X.some(r=>r.test(g,ctx.me));g.undo();return !bad});excluded=root.length-keep.length;if(keep.length)root=keep;else excluded=0}
   let bm=null,a=-Infinity;
-  for(const m of ord(g.moves({verbose:true}))){g.move(mv(m));const v=-nm(g,depth-1,-Infinity,-a,1);g.undo();if(!bm||v>a){a=v;bm=m}}
+  for(const m of root){g.move(mv(m));const v=-nm(g,depth-1,-Infinity,-a,1);g.undo();if(!bm||v>a){a=v;bm=m}}
   if(!bm)return null;
   const side=g.turn()==="w"?1:-1;g.move(mv(bm));const ev=evaluate(g,ctx);g.undo();
-  return {move:mv(bm),san:bm.san,score:a,mate:Math.abs(a)>MATE/2,parts:ev.parts.map(p=>({name:p.name,v:p.v*side})),nodes};
+  return {move:mv(bm),san:bm.san,score:a,mate:Math.abs(a)>MATE/2,parts:ev.parts.map(p=>({name:p.name,v:p.v*side})),nodes,excluded};
 }
 window.RuleEngine={rules:RULES,save,best};
 })();

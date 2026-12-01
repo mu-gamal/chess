@@ -270,7 +270,7 @@ function renderSaved(){
   const a=loadGames(),box=$("plSaved"),has=a.length||(E&&loadB().length);box.style.display=has?"":"none";if(!has)return;$("plGCnt").textContent=a.length;if(E)$("plGClr").innerHTML=clrAsk?`<span class="gq">Delete all?</span><button class="pl-btn gy" data-cy="1">Delete</button><button class="pl-btn gn" data-cn="1">Cancel</button>`:`<button class="pl-btn gn" data-cl="1">Clear</button>`;
   const B=E?loadB():[],inB=new Set(B.flatMap(b=>b.games||[])),byId=new Map(a.map(g=>[g.id,g]));
   $("plGList").innerHTML=B.map(b=>{const d=new Date(b.date),gs=(b.games||[]).map(x=>byId.get(x)).filter(Boolean);
-    return `<details class="eng-b" data-bid="${b.id}"${openB.has(b.id)?" open":""}><summary><span class="gd">${d.getDate()} ${d.toLocaleString("en",{month:"short"})} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}</span><span>SF <b>${b.elo}</b></span><span>Depth <b>${b.depth}</b></span><span>Games <b>${b.played}/${b.n}</b></span><span>W <b>${b.w}</b></span><span>D <b>${b.d}</b></span><span>L <b>${b.l}</b></span><span>Score <b>${b.played?Math.round((b.w+b.d/2)/b.played*1000)/10+"%":"—"}</b></span><span>Elo ≈ <b>${perfOf(b)}</b></span></summary><div class="eng-bd"><div class="eng-mut">Rules: ${b.rules.length?b.rules.map(x=>`${esc(x.name)} <b>×${x.weight}</b>`).join(" · "):"none"}</div>${gs.map(gRow).join("")}</div></details>`}).join("")+a.filter(g=>!inB.has(g.id)).map(gRow).join("");
+    return `<details class="eng-b" data-bid="${b.id}"${openB.has(b.id)?" open":""}><summary><span class="gd">${d.getDate()} ${d.toLocaleString("en",{month:"short"})} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}</span><span>SF <b>${b.elo}</b></span><span>Depth <b>${b.depth}</b></span><span>Games <b>${b.played}/${b.n}</b></span><span>W <b>${b.w}</b></span><span>D <b>${b.d}</b></span><span>L <b>${b.l}</b></span><span>Score <b>${b.played?Math.round((b.w+b.d/2)/b.played*1000)/10+"%":"—"}</b></span><span>Elo ≈ <b>${perfOf(b)}</b></span></summary><div class="eng-bd"><div class="eng-mut">Rules: ${b.rules.length?b.rules.map(x=>`${esc(x.name)}${x.weight!=null?` <b>×${x.weight}</b>`:""}`).join(" · "):"none"}</div>${gs.map(gRow).join("")}</div></details>`}).join("")+a.filter(g=>!inB.has(g.id)).map(gRow).join("");
 }
 const gRow=g=>{if(g.kind==="pgn"){const d=new Date(g.date),rs=g.res==="1/2-1/2"?"½":g.res==="*"?"–":g.res;
       return `<div class="pl-gi" data-gid="${g.id}"><span class="gr gr-p">${rs}</span><span class="gm">${vsH(g.white,g.black)} · ${Math.ceil(g.moves.length/2)} move${Math.ceil(g.moves.length/2)===1?"":"s"}</span><span class="gd">${d.getDate()} ${d.toLocaleString("en",{month:"short"})}</span>${delAsk===g.id?`<span class="gq">Delete?</span><button class="pl-btn gy" data-yes="${g.id}">Delete</button><button class="pl-btn gn" data-no="1">Cancel</button>`:`<button class="gx" data-del="${g.id}" title="Delete">×</button>`}</div>`}
@@ -363,7 +363,7 @@ function ruleMove(){
   setTimeout(()=>{if(gen!==st.gen||st.over)return;
     const g=newG();hist().forEach(m=>g.move(m.san));
     const r=RuleEngine.best(g,st.depth);st.thinking=false;if(!r){render();return}
-    st.rx={san:r.san,score:r.score,mate:r.mate,parts:r.parts,nodes:r.nodes};
+    st.rx={san:r.san,score:r.score,mate:r.mate,parts:r.parts,nodes:r.nodes,excluded:r.excluded};
     applied(st.game.move(r.move))},30);
 }
 async function maybeEngine(){
@@ -656,19 +656,19 @@ const modal=$("plModal");rsB.addEventListener("click",e=>{e.stopPropagation();if
 $("plMNo").addEventListener("click",()=>modal.classList.remove("on"));document.addEventListener("pointerdown",e=>{if(!e.target.closest(".pl-rsw"))modal.classList.remove("on")},true);
 $("plMYes").addEventListener("click",()=>{modal.classList.remove("on");if(!st.over)finish("You resigned, engine wins")});
 $("plAnalyze").addEventListener("click",analyze);
-function startMatch(){st.match={id:Date.now(),n:Math.max(1,Math.min(500,+$("plGames").value||1)),played:0,w:0,d:0,l:0,elo:st.elo,depth:st.depth,first:st.colorPick,on:true,games:[],rules:RuleEngine.rules.filter(r=>!r.fixed&&r.on).map(r=>({name:r.name,weight:r.weight}))};putB(st.match);newGame()}
+function startMatch(){st.match={id:Date.now(),n:Math.max(1,Math.min(500,+$("plGames").value||1)),played:0,w:0,d:0,l:0,elo:st.elo,depth:st.depth,first:st.colorPick,on:true,games:[],rules:RuleEngine.rules.filter(r=>!r.fixed&&r.on).map(r=>r.kind?{name:r.name}:{name:r.name,weight:r.weight})};putB(st.match);newGame()}
 function matchNext(){const M=st.match;if(!M||!M.on)return;const R=RES();M.played++;if(R===(st.user==="w"?"1-0":"0-1"))M.w++;else if(R==="1/2-1/2")M.d++;else M.l++;if(st.gid)M.games.push(st.gid);putB(M);renderSaved();
   if(M.played<M.n)setTimeout(()=>{if(M.on&&st.match===M)newGame()},1500);else M.on=false}
 const matchHtml=()=>{const M=st.match,s=M.played?(M.w+M.d/2)/M.played:0,perf=perfOf(M);
   return `<div class="pl-lbl">Match vs Stockfish ${M.elo}</div><div class="eng-res"><span>Games <b>${M.played}/${M.n}</b></span><span>W <b>${M.w}</b></span><span>D <b>${M.d}</b></span><span>L <b>${M.l}</b></span><span>Score <b>${M.played?Math.round(s*1000)/10+"%":"—"}</b></span><span>Elo ≈ <b>${perf}</b></span></div>`};
 const f2=v=>(v>=0?"+":"")+(v/100).toFixed(2);
 const rxHtml=()=>{const x=st.rx;if(!x)return `<div class="pl-lbl">Rules engine move</div><div class="eng-mut">—</div>`;
-  return `<div class="pl-lbl">Rules engine move <b>${esc(x.san)}</b><span>${x.mate?(x.score>0?"Mate found":"Getting mated"):f2(x.score)} · ${x.nodes} nodes</span></div><table class="eng-rx">${x.parts.map(p=>`<tr><td>${esc(p.name)}</td><td>${f2(p.v)}</td></tr>`).join("")||`<tr><td class="eng-mut">No active rules</td><td></td></tr>`}</table>`};
+  return `<div class="pl-lbl">Rules engine move <b>${esc(x.san)}</b><span>${x.mate?(x.score>0?"Mate found":"Getting mated"):f2(x.score)} · ${x.nodes} nodes${x.excluded?` · ${x.excluded} excluded`:""}</span></div><table class="eng-rx">${x.parts.map(p=>`<tr><td>${esc(p.name)}</td><td>${f2(p.v)}</td></tr>`).join("")||`<tr><td class="eng-mut">No active rules</td><td></td></tr>`}</table>`};
 function renderEng(){
   ["plMatch","plMatchS"].forEach(id=>{const el=$(id);el.style.display=st.match?"":"none";if(st.match)el.innerHTML=matchHtml()});
   const rx=$("plRx");rx.style.display=st.mode==="play"&&st.phase==="game"?"":"none";rx.innerHTML=rxHtml();
 }
-function renderRules(){$("plRules").innerHTML=RuleEngine.rules.map((r,i)=>`<tr${r.fixed?' class="fx"':""}><td>${i+1}</td><td>${esc(r.name)}</td><td>${r.tier}</td><td>${r.fixed?"—":`<input class="pl-in eng-w" type="number" step="1" data-w="${i}" value="${r.weight}">`}</td><td><input type="checkbox" data-on="${i}" ${r.fixed||r.on?"checked":""} ${r.fixed?"disabled":""}></td></tr>`).join("")}
+function renderRules(){$("plRules").innerHTML=RuleEngine.rules.map((r,i)=>`<tr${r.fixed?' class="fx"':""}><td>${i+1}</td><td>${esc(r.name)}</td><td>${r.tier}</td><td>${r.fixed||r.kind?"—":`<input class="pl-in eng-w" type="number" step="1" data-w="${i}" value="${r.weight}">`}</td><td><input type="checkbox" data-on="${i}" ${r.fixed||r.on?"checked":""} ${r.fixed?"disabled":""}></td></tr>`).join("")}
 if(E){
   renderRules();
   $("plRules").addEventListener("change",e=>{const t=e.target,R=RuleEngine.rules;if(t.dataset.w!=null&&isFinite(parseFloat(t.value)))R[+t.dataset.w].weight=parseFloat(t.value);else if(t.dataset.on!=null)R[+t.dataset.on].on=t.checked;RuleEngine.save()});

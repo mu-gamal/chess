@@ -1684,3 +1684,14 @@ header>.themebtn,.syncw {
   font-size: 12px;
   margin-bottom: 4px;
 }
+.eng-rules tbody tr:hover td {
+  background: rgba(255,255,255,.06);
+}
+.eng-b summary {
+  margin: -6px -10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.eng-b summary:hover {
+  background: rgba(255,255,255,.06);
+}
