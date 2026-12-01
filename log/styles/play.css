@@ -1654,3 +1654,33 @@ header>.themebtn,.syncw {
     display: none;
   }
 }
+.eng-b {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.eng-b summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+.eng-b summary::-webkit-details-marker {
+  display: none;
+}
+.eng-b summary b {
+  color: var(--text);
+}
+.eng-bd {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.eng-bd .eng-mut {
+  font-size: 12px;
+  margin-bottom: 4px;
+}
