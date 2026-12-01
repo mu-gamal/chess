@@ -67,8 +67,6 @@ const RULES=[
     fn:mk((g,me)=>{const F=pawnFiles(g);return pcs(g,me,"r").filter(r=>!F.has(r.c)).length})},
   {id:"s_rook7",name:"Two or more of my rooks on my 7th rank",tier:2,weight:100,on:false,
     fn:mk((g,me)=>pcs(g,me,"r").filter(r=>r.r===(me==="w"?1:6)).length>=2?1:0)},
-  {id:"s_nedge",name:"My knights on the board edge (fewer is better)",tier:2,weight:100,on:false,
-    fn:mk((g,me)=>-pcs(g,me,"n").filter(n=>n.r%7===0||n.c%7===0).length)},
   {id:"s_bcolor",name:"My pawns on the color of my bishop (fewer is better)",tier:2,weight:100,on:false,
     fn:mk((g,me)=>{const P=pcs(g,me,"p");let n=0;for(const b of pcs(g,me,"b"))n+=P.filter(p=>(p.r+p.c)%2===(b.r+b.c)%2).length;return -n})},
   {id:"s_isolated",name:"Endgame: my isolated pawns, no pawn of mine on the adjacent files (fewer is better)",tier:2,weight:100,on:false,
