@@ -28,8 +28,6 @@ const RULES=[
   {id:"ext",name:"Search extension: keep searching checks and single-reply moves, up to 6 extra plies and 5000 positions",tier:"Search",kind:"search",on:true},
   {id:"reach",name:"Reach: squares each piece covers from its square on an empty board",tier:2,weight:100,on:true,
     fn:g=>{let s=0;g.board().forEach((row,r)=>row.forEach((p,c)=>{if(p)s+=(p.color==="w"?1:-1)*REACH[p.type][r*8+c]}));return s}},
-  {id:"count",name:"Count: my pieces and pawns minus the opponent's (king excluded)",tier:2,weight:100,on:true,
-    fn:g=>{let s=0;for(const row of g.board())for(const p of row)if(p&&p.type!=="k")s+=p.color==="w"?1:-1;return s}},
   {id:"mobility",name:"Mobility: number of legal moves available to my pieces",tier:2,weight:100,on:true,
     fn:(g,ctx)=>(ctx.me==="w"?1:-1)*movesOf(g,ctx.me)},
   {id:"eg_pawn",name:"Endgame: my pawns closer to promotion (squares advanced)",tier:2,weight:100,on:true,
