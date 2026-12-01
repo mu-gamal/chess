@@ -1695,3 +1695,11 @@ header>.themebtn,.syncw {
 .eng-b summary:hover {
   background: rgba(255,255,255,.06);
 }
+.eng-brl {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.eng-brl > div:not(:first-child) {
+  padding-left: 12px;
+}

@@ -20,6 +20,18 @@ const opp=c=>c==="w"?"b":"w",sg=c=>c==="w"?1:-1;
 // Endgame: the opponent has 5 or fewer pieces and pawns besides the king.
 const endgame=(g,me)=>{let n=0;for(const row of g.board())for(const p of row)if(p&&p.color!==me&&p.type!=="k")n++;return n<=5};
 const kingSq=(g,c)=>{const b=g.board();for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=b[r][f];if(p&&p.type==="k"&&p.color===c)return [r,f]}return null};
+// Helpers for the structure rules. Rows: 0 = rank 8; white pawns move toward row 0 (fwd = -1), black toward row 7 (fwd = +1).
+const fwd=c=>c==="w"?-1:1,sqn=(r,f)=>"abcdefgh"[f]+(8-r);
+const pcs=(g,c,t)=>{const o=[];g.board().forEach((row,r)=>row.forEach((p,f)=>{if(p&&p.color===c&&(!t||p.type===t))o.push({t:p.type,r,c:f})}));return o};
+const isPassed=(p,col,en)=>!en.some(e=>Math.abs(e.c-p.c)<=1&&(e.r-p.r)*fwd(col)>0);
+const pawnFiles=g=>{const s=new Set();pcs(g,"w","p").concat(pcs(g,"b","p")).forEach(p=>s.add(p.c));return s};
+const undev=(g,c)=>{const h=c==="w"?7:0;return pcs(g,c).filter(p=>p.r===h&&((p.t==="n"&&(p.c===1||p.c===6))||(p.t==="b"&&(p.c===2||p.c===5)))).length};
+const repeats=(g,me)=>{if(!undev(g,me))return 0;const mv={};let n=0;
+  for(const m of g.history({verbose:true})){
+    if(m.color===me){if(m.piece==="p"||m.piece==="k"){delete mv[m.to];continue}const k=mv[m.from]||0;if(k)n++;delete mv[m.from];mv[m.to]=k+1}
+    else delete mv[m.to]}
+  return n};
+const mk=f=>(g,ctx)=>sg(ctx.me)*f(g,ctx.me);
 // tier 1 = decisive chess laws (always on), tier 2+ = weighted rules summed into the score.
 // fn(g,ctx) returns (ctx.me = the rules engine color) a value from White's point of view; score = value * weight (centipawns).
 const RULES=[
@@ -36,6 +48,48 @@ const RULES=[
     fn:(g,ctx)=>endgame(g,ctx.me)?-sg(ctx.me)*movesOf(g,opp(ctx.me),{piece:"k"}):0},
   {id:"eg_kdist",name:"Endgame: distance between the kings (closer is better)",tier:2,weight:100,on:true,
     fn:(g,ctx)=>{if(!endgame(g,ctx.me))return 0;const a=kingSq(g,"w"),b=kingSq(g,"b");return a&&b?-sg(ctx.me)*Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1])):0}},
+  {id:"p_chain",name:"Pawn structure: my pawns protected by another of my pawns",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{const P=pcs(g,me,"p"),d=fwd(me);return P.filter(p=>P.some(q=>q.r===p.r-d&&Math.abs(q.c-p.c)===1)).length})},
+  {id:"p_passed",name:"Passed pawns: my pawns with no enemy pawn ahead on their file or the adjacent files",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{const en=pcs(g,opp(me),"p");return pcs(g,me,"p").filter(p=>isPassed(p,me,en)).length})},
+  {id:"p_center",name:"Center control: my attacks on d4, e4, d5, e5",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>["d4","e4","d5","e5"].reduce((n,q)=>n+g.attackers(q,me).length,0))},
+  {id:"p_space",name:"Space: squares in the opponent's half that my pieces attack",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{let n=0;for(let r=me==="w"?0:4;r<(me==="w"?4:8);r++)for(let f=0;f<8;f++)if(g.attackers(sqn(r,f),me).length)n++;return n})},
+  {id:"p_dev",name:"Development: my knights and bishops off their starting squares",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>pcs(g,me).filter(p=>p.t==="n"||p.t==="b").length-undev(g,me))},
+  {id:"p_diag",name:"Open diagonals: diagonals without pawns that my bishops stand on",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{const P=pcs(g,"w","p").concat(pcs(g,"b","p"));let n=0;
+      for(const b of pcs(g,me,"b")){if(!P.some(p=>p.r-p.c===b.r-b.c))n++;if(!P.some(p=>p.r+p.c===b.r+b.c))n++}return n})},
+  {id:"p_pair",name:"Bishop pair: I have bishops on both square colors",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>new Set(pcs(g,me,"b").map(b=>(b.r+b.c)%2)).size===2?1:0)},
+  {id:"s_rookfile",name:"My rooks on open files (no pawns of either color)",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{const F=pawnFiles(g);return pcs(g,me,"r").filter(r=>!F.has(r.c)).length})},
+  {id:"s_rook7",name:"Two or more of my rooks on my 7th rank",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>pcs(g,me,"r").filter(r=>r.r===(me==="w"?1:6)).length>=2?1:0)},
+  {id:"s_nedge",name:"My knights on the board edge (fewer is better)",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>-pcs(g,me,"n").filter(n=>n.r%7===0||n.c%7===0).length)},
+  {id:"s_bcolor",name:"My pawns on the color of my bishop (fewer is better)",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{const P=pcs(g,me,"p");let n=0;for(const b of pcs(g,me,"b"))n+=P.filter(p=>(p.r+p.c)%2===(b.r+b.c)%2).length;return -n})},
+  {id:"s_isolated",name:"Endgame: my isolated pawns, no pawn of mine on the adjacent files (fewer is better)",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{if(!endgame(g,me))return 0;const P=pcs(g,me,"p");return -P.filter(p=>!P.some(q=>Math.abs(q.c-p.c)===1)).length})},
+  {id:"s_doubled",name:"My doubled pawns, extra pawns on the same file (fewer is better)",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{const n={};pcs(g,me,"p").forEach(p=>n[p.c]=(n[p.c]||0)+1);return -Object.values(n).reduce((a,k)=>a+k-1,0)})},
+  {id:"s_rookpass",name:"My rooks behind my passed pawns, on the same file",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{const en=pcs(g,opp(me),"p"),d=fwd(me),R=pcs(g,me,"r");let n=0;
+      for(const p of pcs(g,me,"p"))if(isPassed(p,me,en))n+=R.filter(r=>r.c===p.c&&(r.r-p.r)*d<0).length;return n})},
+  {id:"s_kcenter",name:"Endgame: my king closer to the center",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{if(!endgame(g,me))return 0;const k=kingSq(g,me);return k?-(Math.max(Math.abs(2*k[0]-7),Math.abs(2*k[1]-7))-1)/2:0})},
+  {id:"s_repeat",name:"Opening: moving the same piece again while a knight or bishop is undeveloped (fewer is better)",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>-repeats(g,me))},
+  {id:"s_queen",name:"Opening: my queen off its start square while a knight or bishop is undeveloped",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{if(!undev(g,me))return 0;const h=me==="w"?7:0;return pcs(g,me,"q").some(q=>q.r!==h||q.c!==3)?-1:0})},
+  {id:"s_outpost",name:"My knights on a square protected by my pawn that no enemy pawn can ever attack",tier:2,weight:100,on:false,
+    fn:mk((g,me)=>{const P=pcs(g,me,"p"),en=pcs(g,opp(me),"p"),d=fwd(me);
+      return pcs(g,me,"n").filter(n=>P.some(p=>p.r===n.r-d&&Math.abs(p.c-n.c)===1)&&!en.some(e=>Math.abs(e.c-n.c)===1&&(e.r-n.r)*d>0)).length})},
+  {id:"s_ocb",name:"Opposite-colored bishops endgame (only bishops and pawns left): the score is halved toward a draw",tier:"Scale",kind:"scale",on:false,factor:0.5,
+    test:g=>{const o=["w","b"].flatMap(c=>pcs(g,c).filter(p=>p.t!=="p"&&p.t!=="k").map(p=>({...p,col:c})));
+      return o.length===2&&o.every(p=>p.t==="b")&&o[0].col!==o[1].col&&(o[0].r+o[0].c)%2!==(o[1].r+o[1].c)%2}},
   {id:"order",name:"Tie-break: captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in their default order",tier:"Last",fixed:true},
 ];
 const KEY="cc_eng_rules";
@@ -43,7 +97,9 @@ try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");RULES.forEach(r=>{if(!r.
 const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed)c[r.id]={on:r.on,weight:r.weight}});localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
 
 const MATE=1e6,QD=4,EXT_PLIES=6,EXT_NODES=5000;
-const evaluate=(g,ctx)=>{let s=0;const parts=[];for(const r of RULES){if(r.fixed||r.kind||!r.on)continue;const v=r.fn(g,ctx)*r.weight;s+=v;parts.push({name:r.name,v})}return {s,parts}};
+const evaluate=(g,ctx)=>{let s=0;const parts=[];for(const r of RULES){if(r.fixed||r.kind||!r.on)continue;const v=r.fn(g,ctx)*r.weight;s+=v;parts.push({name:r.name,v})}
+  for(const r of RULES)if(r.kind==="scale"&&r.on&&r.test(g)){const v=s*(r.factor-1);s+=v;parts.push({name:r.name,v})}
+  return {s,parts}};
 const pri=m=>(m.captured?V[m.captured]*10-V[m.piece]:-100)+(m.promotion?90:0);
 const ord=ms=>ms.sort((a,b)=>pri(b)-pri(a));
 const mv=m=>({from:m.from,to:m.to,promotion:m.promotion});
