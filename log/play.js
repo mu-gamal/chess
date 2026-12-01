@@ -363,13 +363,15 @@ function showPromo(from,to){
 
 // One search at a time on the play engine: a new search starts only after the previous bestmove (e.g. from "stop") has arrived, so a stale bestmove can't be taken for the new one.
 function playSearch(eng,cmds,still){const run=async()=>{if(!still())return null;cmds.forEach(c=>eng.send(c));return eng.wait(x=>x.startsWith("bestmove"))},p=(eng.q||Promise.resolve()).then(run,run);eng.q=p.catch(()=>{});return p}
+let rw=null,rwBusy=false,rwId=0;
+const getRW=()=>{if(rw&&rwBusy){rw.terminate();rw=null}if(!rw){const sc=document.querySelector('script[src^="rules.js"]'),q=sc?(sc.getAttribute("src").split("?")[1]||""):"";rw=new Worker("rules-worker.js"+(q?"?"+q:""))}return rw};
 function ruleMove(){
-  st.thinking=true;renderStatus();const gen=++st.gen;
-  setTimeout(()=>{if(gen!==st.gen||st.over)return;
-    const g=newG();hist().forEach(m=>g.move(m.san));
-    const r=RuleEngine.best(g,st.depth);st.thinking=false;if(!r){render();return}
+  st.thinking=true;renderStatus();const gen=++st.gen,w=getRW(),id=++rwId;rwBusy=true;
+  w.onmessage=e=>{if(e.data.id!==id)return;rwBusy=false;if(gen!==st.gen||st.over)return;
+    const r=e.data.r;st.thinking=false;if(!r){render();return}
     st.rx={san:r.san,score:r.score,mate:r.mate,parts:r.parts,nodes:r.nodes,excluded:r.excluded};
-    applied(st.game.move(r.move))},30);
+    applied(st.game.move(r.move))};
+  w.postMessage({id,startFen:st.startFen,sans:hist().map(m=>m.san),depth:st.depth,cfg:RuleEngine.rules.filter(r=>!r.fixed).map(r=>({id:r.id,on:r.on,weight:r.weight}))});
 }
 async function maybeEngine(){
   if(st.mode!=="play"||st.over)return;
