@@ -25,8 +25,7 @@ const kingSq=(g,c)=>{const b=g.board();for(let r=0;r<8;r++)for(let f=0;f<8;f++){
 const RULES=[
   {id:"mate",name:"Checkmate = win",tier:1,fixed:true},
   {id:"draw",name:"Stalemate, repetition, 50-move, insufficient material = draw",tier:1,fixed:true},
-  {id:"x_hanging",name:"Exclude: moves that leave one of my pieces or pawns attacked with no defender",tier:"Exclude",kind:"exclude",on:true,
-    test:(g,me)=>{const b=g.board();for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=b[r][f];if(!p||p.color!==me||p.type==="k")continue;const sq="abcdefgh"[f]+(8-r);if(g.attackers(sq,opp(me)).length&&!g.attackers(sq,me).length)return true}return false}},
+  {id:"ext",name:"Search extension: keep searching checks and single-reply moves, up to 6 extra plies and 5000 positions",tier:"Search",kind:"search",on:true},
   {id:"reach",name:"Reach: squares each piece covers from its square on an empty board",tier:2,weight:100,on:true,
     fn:g=>{let s=0;g.board().forEach((row,r)=>row.forEach((p,c)=>{if(p)s+=(p.color==="w"?1:-1)*REACH[p.type][r*8+c]}));return s}},
   {id:"mobility",name:"Mobility: number of legal moves available to my pieces",tier:2,weight:100,on:true,
@@ -43,7 +42,7 @@ const KEY="cc_eng_rules";
 try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");RULES.forEach(r=>{if(!r.fixed&&c[r.id]){if(typeof c[r.id].on==="boolean")r.on=c[r.id].on;if(isFinite(c[r.id].weight))r.weight=+c[r.id].weight}})}catch(e){}
 const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed)c[r.id]={on:r.on,weight:r.weight}});localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
 
-const MATE=1e6,QD=4;
+const MATE=1e6,QD=4,EXT_PLIES=6,EXT_NODES=5000;
 const evaluate=(g,ctx)=>{let s=0;const parts=[];for(const r of RULES){if(r.fixed||r.kind||!r.on)continue;const v=r.fn(g,ctx)*r.weight;s+=v;parts.push({name:r.name,v})}return {s,parts}};
 const pri=m=>(m.captured?V[m.captured]*10-V[m.piece]:-100)+(m.promotion?90:0);
 const ord=ms=>ms.sort((a,b)=>pri(b)-pri(a));
@@ -56,19 +55,22 @@ function best(g,depth){
   function q(g,a,b,d){nodes++;const sp=stat(g);if(sp>=b)return sp;if(sp>a)a=sp;if(d<=0)return a;
     for(const m of ord(g.moves({verbose:true}).filter(m=>m.captured||m.promotion))){g.move(mv(m));const v=-q(g,-b,-a,d-1);g.undo();if(v>=b)return v;if(v>a)a=v}
     return a}
-  function nm(g,d,a,b,ply){nodes++;
+  const extOn=RULES.some(r=>r.id==="ext"&&r.on);
+  function nm(g,d,a,b,ply,ext){nodes++;
     const ms=g.moves({verbose:true});
     if(!ms.length)return chk(g)?-MATE+ply:0;
     if(g.isDraw())return 0;
-    if(d<=0)return q(g,a,b,QD);
+    // Extension: a check or a single legal reply does not consume depth (bounded by EXT_PLIES per line and EXT_NODES per move).
+    const e=extOn&&ext<EXT_PLIES&&nodes<EXT_NODES&&(ms.length===1||chk(g))?1:0;
+    if(d+e<=0)return q(g,a,b,QD);
     let bv=-Infinity;
-    for(const m of ord(ms)){g.move(mv(m));const v=-nm(g,d-1,-b,-a,ply+1);g.undo();if(v>bv)bv=v;if(v>a)a=v;if(a>=b)break}
+    for(const m of ord(ms)){g.move(mv(m));const v=-nm(g,d-1+e,-b,-a,ply+1,ext+e);g.undo();if(v>bv)bv=v;if(v>a)a=v;if(a>=b)break}
     return bv}
   // Exclusion stage (root only): drop moves an active exclude rule rejects; if all are dropped, keep them all.
   let root=ord(g.moves({verbose:true}));const X=RULES.filter(r=>r.kind==="exclude"&&r.on);let excluded=0;
   if(X.length){const keep=root.filter(m=>{g.move(mv(m));const bad=X.some(r=>r.test(g,ctx.me));g.undo();return !bad});excluded=root.length-keep.length;if(keep.length)root=keep;else excluded=0}
   let bm=null,a=-Infinity;
-  for(const m of root){g.move(mv(m));const v=-nm(g,depth-1,-Infinity,-a,1);g.undo();if(!bm||v>a){a=v;bm=m}}
+  for(const m of root){g.move(mv(m));const v=-nm(g,depth-1,-Infinity,-a,1,0);g.undo();if(!bm||v>a){a=v;bm=m}}
   if(!bm)return null;
   const side=g.turn()==="w"?1:-1;g.move(mv(bm));const ev=evaluate(g,ctx);g.undo();
   return {move:mv(bm),san:bm.san,score:a,mate:Math.abs(a)>MATE/2,parts:ev.parts.map(p=>({name:p.name,v:p.v*side})),nodes,excluded};

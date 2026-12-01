@@ -115,17 +115,22 @@ function arrows(list,pv){
 function winp(cp){return 50+50*(2/(1+Math.exp(-0.00368208*cp))-1)}
 function evalOf(i){return st.anal&&st.anal[i]}
 const LIVE={};let liveBusy=false,liveWant=null;
-async function liveEval(fen){liveWant=fen;if(liveBusy)return;liveBusy=true;const eng=getLive();await eng.ready;
+let liveCur=null;const scOf=(m,sgn)=>m[1]==="mate"?{mate:+m[2]*sgn,cp:(+m[2]>0?1:-1)*sgn*100000}:{cp:+m[2]*sgn};
+async function liveEval(fen){liveWant=fen;if(liveBusy){if(E&&liveCur&&liveCur!==fen)try{getLive().send("stop")}catch(e){}return}liveBusy=true;const eng=getLive();await eng.ready;
   while(liveWant&&!(liveWant in LIVE)){const f=liveWant;const pos=new Chess(f);const sgn=pos.turn()==="w"?1:-1;
     if(pos.isCheckmate()){LIVE[f]={mate:0,cp:pos.turn()==="w"?-100000:100000};continue}if(pos.isDraw()){LIVE[f]={cp:0};continue}
-    eng.send("position fen "+f);eng.send("go depth 22 movetime 1500");let last=null;const off=eng.on(l=>{if(l.startsWith("info")&&l.includes(" score ")&&!l.includes("bound"))last=l});const bl=await eng.wait(l=>l.startsWith("bestmove"));off();
-    const m=last&&last.match(/score (cp|mate) (-?\d+)/);LIVE[f]=m?(m[1]==="mate"?{mate:+m[2]*sgn,cp:(+m[2]>0?1:-1)*sgn*100000}:{cp:+m[2]*sgn}):{cp:0};const bu=bl.split(" ")[1];if(bu&&bu!=="(none)")LIVE[f].u=bu}
+    liveCur=f;eng.send("position fen "+f);eng.send("go depth 22 movetime 1500");let last=null;const off=eng.on(l=>{if(l.startsWith("info")&&l.includes(" score ")&&!l.includes("bound")){last=l;if(E&&liveWant===f){const mm=l.match(/score (cp|mate) (-?\d+)/);if(mm&&curState().g.fen()===f)drawBar(scOf(mm,sgn))}}});const bl=await eng.wait(l=>l.startsWith("bestmove"));off();liveCur=null;
+    if(E&&liveWant!==f)continue;
+    const m=last&&last.match(/score (cp|mate) (-?\d+)/);LIVE[f]=m?scOf(m,sgn):{cp:0};const bu=bl.split(" ")[1];if(bu&&bu!=="(none)")LIVE[f].u=bu}
   liveBusy=false;(st.mode==="fen"||st.cv>=0)?render():renderEval()}
 function renderEval(){
   const wrap=$("plWrap");const show=!!st.anal||SET.evalbar||st.mode==="fen";
   wrap.classList.toggle("haseval",show);
   if(!show)return;
   let e;if(st.anal&&st.cv<0)e=evalOf(st.view);else{const f=curState().g.fen();e=LIVE[f];if(!e)liveEval(f)}
+  drawBar(e);
+}
+function drawBar(e){
   const bar=$("plEval");bar.classList.toggle("flip",st.flip);if(!e)return;
   let pct=50,txt="";
   if(e){if(e.mate!==undefined){pct=e.mate>0?100:e.mate<0?0:(e.cp>0?100:0);txt=e.mate===0?"#":"M"+Math.abs(e.mate)}else{pct=winp(e.cp);txt=(Math.abs(e.cp)/100).toFixed(1)}}
