@@ -1745,3 +1745,5 @@ header>.themebtn,.syncw {
 .pl-gi .gt { color: var(--muted, #999); font-size: 12px; margin-left: 8px; }
 .eng-warn { color: #e8b923; cursor: help; display: inline-block; vertical-align: middle; line-height: 1; font-size: 14px; }
 .eng-tip { position: fixed; z-index: 1000; max-width: 260px; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4; background: var(--card, #1d1d1f); color: var(--text, #eee); border: 1px solid var(--border, #444); box-shadow: 0 6px 20px rgba(0,0,0,.35); pointer-events: none; }
+#plClr { display: flex; align-items: center; gap: 6px; }
+#plClr .pl-btn.gy { background: #c94f4f; border-color: #c94f4f; color: #fff; }

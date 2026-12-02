@@ -16,7 +16,7 @@ const cnt=(g,o)=>g._moves?g._moves(o).length:g.moves(o).length;
 const movesOf=(g,c,o)=>{if(g.turn()===c)return cnt(g,o);
   try{g.move(null);const n=cnt(g,o);g.undo();return n}catch(e){}
   const f=g.fen().split(" ");f[1]=c;f[3]="-";try{return cnt(new window.ChessLib.Chess(f.join(" ")),o)}catch(e){return 0}};
-const MAT={p:0,n:0,b:0,r:0,q:0,k:0};
+const MAT={p:1,n:3,b:3,r:5,q:9,k:0};
 const opp=c=>c==="w"?"b":"w",sg=c=>c==="w"?1:-1;
 // Endgame: the opponent has 5 or fewer pieces and pawns besides the king.
 const endgame=(g,me)=>{let n=0;for(const row of g.board())for(const p of row)if(p&&p.color!==me&&p.type!=="k")n++;return n<=5};
@@ -25,6 +25,10 @@ const kingSq=(g,c)=>{const b=g.board();for(let r=0;r<8;r++)for(let f=0;f<8;f++){
 const fwd=c=>c==="w"?-1:1,sqn=(r,f)=>"abcdefgh"[f]+(8-r);
 const pcs=(g,c,t)=>{const o=[];g.board().forEach((row,r)=>row.forEach((p,f)=>{if(p&&p.color===c&&(!t||p.type===t))o.push({t:p.type,r,c:f})}));return o};
 const isPassed=(p,col,en)=>!en.some(e=>Math.abs(e.c-p.c)<=1&&(e.r-p.r)*fwd(col)>0);
+// Leader: the side that is ahead (not behind in pawns or in pieces, ahead in at least one), and the number of pieces and pawns on the board (kings excluded).
+const leader=g=>{const n={w:{p:0,o:0},b:{p:0,o:0}};g.board().forEach(row=>row.forEach(p=>{if(p&&p.type!=="k")n[p.color][p.type==="p"?"p":"o"]++}));
+  const ahead=(c,o)=>n[c].p>=n[o].p&&n[c].o>=n[o].o&&(n[c].p>n[o].p||n[c].o>n[o].o);
+  return [ahead("w","b")?"w":ahead("b","w")?"b":null,n.w.p+n.w.o+n.b.p+n.b.o]};
 const pawnFiles=g=>{const s=new Set();pcs(g,"w","p").concat(pcs(g,"b","p")).forEach(p=>s.add(p.c));return s};
 const undev=(g,c)=>{const h=c==="w"?7:0;return pcs(g,c).filter(p=>p.r===h&&((p.t==="n"&&(p.c===1||p.c===6))||(p.t==="b"&&(p.c===2||p.c===5)))).length};
 const repeats=(g,me)=>{if(!undev(g,me))return 0;const mv={};let n=0;
@@ -47,16 +51,16 @@ const analysis=(g,ctx)=>{if(ctx.an)return ctx.an;const B=g.board(),P=[];
 // fn(g,ctx) returns (ctx.me = the rules engine color) a value from White's point of view; score = value * weight (centipawns).
 const RULES=[
   {id:"matechk",name:"Forced mate by checks",tier:1,fixed:true,depth:10},
-  {id:"promote",name:"Promote when the new piece is safe",tier:1,on:false,kind:"step",
+  {id:"promote",name:"Promote when the new piece is safe",tier:1,on:true,kind:"step",
     note:"Under-promotion (rook, bishop, knight) only when a queen would cause a stalemate"},
-  {id:"nohang",name:"Avoid hanging the moved piece (unless it captures)",tier:1,on:false,kind:"exclude",
+  {id:"nohang",name:"Avoid hanging the moved piece (unless it captures)",tier:1,on:true,kind:"exclude",
     note:"To improve: allow a calculated sacrifice that wins material or position",
     // TODO (improvement): also allow a deliberate sacrifice that is calculated to win material or a better position.
     // True when the piece I just moved can be captured by the opponent with no recapture by me; captures are exempt.
     test:(g,me)=>{const h=g.history({verbose:true}),m=h[h.length-1];if(!m||m.captured)return false;const t=m.to;
       for(const c of g.moves({verbose:true})){if(c.to!==t||!c.captured)continue;g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===t&&x.captured);g.undo();if(!back)return true}
       return false}},
-  {id:"nohang2",name:"Avoid leaving my other pieces hanging",tier:1,on:false,kind:"exclude",
+  {id:"nohang2",name:"Avoid leaving my other pieces hanging",tier:1,on:true,kind:"exclude",
     note:"To improve: allow a calculated sacrifice that wins material or position",
     // True when, after my move, the opponent can capture one of my other pieces (not the moved one) and I cannot recapture on that square.
     test:(g,me)=>{const h=g.history({verbose:true}),m=h[h.length-1],to=m&&m.to;
@@ -64,17 +68,18 @@ const RULES=[
       return false}},
   {id:"material",name:"Material: value of each piece type",tier:2,weight:100,on:true,always:true,vals:MAT,
     fn:g=>{let s=0;g.board().forEach(row=>row.forEach(p=>{if(p)s+=(p.color==="w"?1:-1)*MAT[p.type]}));return s}},
-  {id:"pv_attack",name:"Undefended pieces under attack: opponent's value minus mine",tier:2,weight:100,on:false,
+  {id:"pv_attack",name:"Undefended pieces under attack: opponent's value minus mine",tier:2,weight:20,on:true,
     // A piece counts (by its Material value) when an enemy piece covers its square and none of its own side does.
     fn:(g,ctx)=>{const {P}=analysis(g,ctx),n={w:new Array(64).fill(0),b:new Array(64).fill(0)};
       P.forEach(p=>p.cov.forEach(q=>n[p.color][q]++));
       return P.reduce((s,p)=>{const q=p.r*8+p.f,o=p.color==="w"?"b":"w";return n[o][q]>0&&n[p.color][q]===0?s-sg(p.color)*MAT[p.type]:s},0)}},
-  {id:"trade_ahead",name:"Trade when ahead",tier:2,weight:10,on:false,
-    // Ahead = not behind in pawns or in pieces (knights, bishops, rooks, queens) and ahead in at least one. The side that is ahead prefers fewer pieces on the board.
-    fn:g=>{const n={w:{p:0,o:0},b:{p:0,o:0}};g.board().forEach(row=>row.forEach(p=>{if(p&&p.type!=="k")n[p.color][p.type==="p"?"p":"o"]++}));
-      const ahead=(c,o)=>n[c].p>=n[o].p&&n[c].o>=n[o].o&&(n[c].p>n[o].p||n[c].o>n[o].o),tot=n.w.p+n.w.o+n.b.p+n.b.o;
-      return ahead("w","b")?-tot:ahead("b","w")?tot:0}},
-  {id:"eg_passed",name:"Passed pawns must be pushed",tier:2,weight:100,on:false,phase:"end",
+  {id:"trade_ahead",name:"Trade when ahead",tier:2,weight:10,on:true,
+    // The side that is ahead prefers fewer pieces on the board.
+    fn:g=>{const [L,tot]=leader(g);return L==="w"?-tot:L==="b"?tot:0}},
+  {id:"eg_squeeze",name:"Squeeze the enemy king when ahead",tier:2,weight:20,on:true,phase:"end",
+    // When ahead, fewer legal king moves for the opponent is better.
+    fn:g=>{const [L]=leader(g);if(!L)return 0;const k=movesOf(g,opp(L),{piece:"k"});return L==="w"?-k:k}},
+  {id:"eg_passed",name:"Passed pawns must be pushed",tier:2,weight:100,on:true,phase:"end",
     fn:(g,ctx)=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p");let v=0;
       for(const p of pcs(g,col,"p"))if(isPassed(p,col,en))v+=col==="w"?6-p.r:p.r-1;
       v+=6*ctx.pro[col];s+=(col==="w"?1:-1)*v}return s}},
