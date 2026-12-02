@@ -16,7 +16,6 @@ const cnt=(g,o)=>g._moves?g._moves(o).length:g.moves(o).length;
 const movesOf=(g,c,o)=>{if(g.turn()===c)return cnt(g,o);
   try{g.move(null);const n=cnt(g,o);g.undo();return n}catch(e){}
   const f=g.fen().split(" ");f[1]=c;f[3]="-";try{return cnt(new window.ChessLib.Chess(f.join(" ")),o)}catch(e){return 0}};
-const MAT={p:1,n:3,b:3,r:5,q:9,k:0};
 const opp=c=>c==="w"?"b":"w",sg=c=>c==="w"?1:-1;
 // Endgame: the opponent has 5 or fewer pieces and pawns besides the king.
 const endgame=(g,me)=>{let n=0;for(const row of g.board())for(const p of row)if(p&&p.color!==me&&p.type!=="k")n++;return n<=5};
@@ -33,17 +32,37 @@ const repeats=(g,me)=>{if(!undev(g,me))return 0;const mv={};let n=0;
     else delete mv[m.to]}
   return n};
 const mk=f=>(g,ctx)=>sg(ctx.me)*f(g,ctx.me);
+// Piece analysis for the piece rules: the squares each piece covers right now (blocked by the first piece on a line, that square included).
+const D_R=[[1,0],[-1,0],[0,1],[0,-1]],D_B=[[1,1],[1,-1],[-1,1],[-1,-1]],D_N=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]],D_Q=[...D_R,...D_B];
+const covers=(B,r,c,p)=>{const o=[],ok=(a,b)=>a>=0&&a<8&&b>=0&&b<8;
+  if(p.type==="p"){const a=r+(p.color==="w"?-1:1);for(const dc of[-1,1])if(ok(a,c+dc))o.push(a*8+c+dc);return o}
+  if(p.type==="n"||p.type==="k"){for(const[dr,dc]of(p.type==="n"?D_N:D_Q))if(ok(r+dr,c+dc))o.push((r+dr)*8+c+dc);return o}
+  for(const[dr,dc]of(p.type==="r"?D_R:p.type==="b"?D_B:D_Q)){let a=r+dr,b=c+dc;while(ok(a,b)){o.push(a*8+b);if(B[a][b])break;a+=dr;b+=dc}}
+  return o};
+const analysis=(g,ctx)=>{if(ctx.an)return ctx.an;const B=g.board(),P=[];
+  B.forEach((row,r)=>row.forEach((p,f)=>{if(p)P.push({color:p.color,type:p.type,r,f,cov:covers(B,r,f,p)})}));
+  return ctx.an={B,P}};
 // tier 1 = decisive chess laws (always on), tier 2+ = weighted rules summed into the score.
 // fn(g,ctx) returns (ctx.me = the rules engine color) a value from White's point of view; score = value * weight (centipawns).
 const RULES=[
   {id:"matechk",name:"Forced mate by checks",tier:1,fixed:true,depth:6},
   {id:"nomate",name:"Avoid moves allowing opponent forced mate by checks",tier:1,fixed:true,depth:6},
-  {id:"reach",name:"Reach: squares each piece covers from its square on an empty board",tier:2,weight:100,on:true,
-    fn:g=>{let s=0;g.board().forEach((row,r)=>row.forEach((p,c)=>{if(p)s+=(p.color==="w"?1:-1)*REACH[p.type][r*8+c]}));return s}},
-  {id:"mobility",name:"Mobility: number of legal moves available to my pieces",tier:2,weight:100,on:true,
-    fn:(g,ctx)=>(ctx.me==="w"?1:-1)*movesOf(g,ctx.me)},
-  {id:"material",name:"Material: values of my pieces minus the opponent's (piece values editable)",tier:2,weight:100,on:false,vals:MAT,
-    fn:g=>{let s=0;g.board().forEach(row=>row.forEach(p=>{if(p)s+=(p.color==="w"?1:-1)*MAT[p.type]}));return s}},
+  {id:"pv_cover",name:"Pieces: squares each piece covers now, after blockers (mine - opponent's)",tier:2,weight:100,on:false,
+    fn:(g,ctx)=>analysis(g,ctx).P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.length,0)},
+  {id:"pv_moves",name:"Pieces: legal moves of each piece (mine - opponent's)",tier:2,weight:100,on:false,
+    fn:g=>movesOf(g,"w")-movesOf(g,"b")},
+  {id:"pv_attack",name:"Pieces: enemy pieces each piece attacks (mine - opponent's)",tier:2,weight:100,on:false,
+    fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);return P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.filter(q=>{const t=B[q>>3][q&7];return t&&t.color!==p.color}).length,0)}},
+  {id:"pv_defend",name:"Pieces: own pieces each piece defends (mine - opponent's)",tier:2,weight:100,on:false,
+    fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);return P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.filter(q=>{const t=B[q>>3][q&7];return t&&t.color===p.color}).length,0)}},
+  {id:"pv_safe",name:"Pieces: defenders minus attackers on each piece (mine - opponent's)",tier:2,weight:100,on:false,
+    fn:(g,ctx)=>{const {P}=analysis(g,ctx),n={w:new Array(64).fill(0),b:new Array(64).fill(0)};
+      P.forEach(p=>p.cov.forEach(q=>n[p.color][q]++));
+      return P.reduce((s,p)=>{const q=p.r*8+p.f,o=p.color==="w"?"b":"w";return s+(p.color==="w"?1:-1)*(n[p.color][q]-n[o][q])},0)}},
+  {id:"pv_pawn",name:"Pawns: steps advanced, +1 passed, +1 protected by a pawn (mine - opponent's)",tier:2,weight:100,on:false,
+    fn:g=>{let s=0;for(const col of["w","b"]){const P=pcs(g,col,"p"),en=pcs(g,opp(col),"p"),d=fwd(col);let v=0;
+      for(const p of P){v+=col==="w"?6-p.r:p.r-1;if(isPassed(p,col,en))v++;if(P.some(q=>q.r===p.r-d&&Math.abs(q.c-p.c)===1))v++}
+      s+=(col==="w"?1:-1)*v}return s}},
   {id:"order",name:"Tie-break: captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in their default order",tier:"Last",fixed:true},
 ];
 const KEY="cc_eng_rules";
@@ -51,7 +70,7 @@ try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");RULES.forEach(r=>{if((!r
 const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed||r.depth!=null)c[r.id]={on:r.on,weight:r.weight,vals:r.vals,depth:r.depth}});localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
 
 const MATE=1e6,QD=4,EXT_PLIES=6,EXT_NODES=5000,CHK_NODES=100000;
-const evaluate=(g,ctx)=>{let s=0;const parts=[];for(const r of RULES){if(r.fixed||r.kind||!r.on)continue;const v=r.fn(g,ctx)*r.weight;s+=v;parts.push({name:r.name,v})}
+const evaluate=(g,ctx)=>{ctx.an=null;let s=0;const parts=[];for(const r of RULES){if(r.fixed||r.kind||!r.on)continue;const v=r.fn(g,ctx)*r.weight;s+=v;parts.push({name:r.name,v})}
   for(const r of RULES)if(r.kind==="scale"&&r.on&&r.test(g)){const v=s*(r.factor-1);s+=v;parts.push({name:r.name,v})}
   return {s,parts}};
 const pri=m=>(m.captured?V[m.captured]*10-V[m.piece]:-100)+(m.promotion?90:0);
