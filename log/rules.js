@@ -68,10 +68,22 @@ const RULES=[
     fn:g=>{let s=0;for(const col of["w","b"]){const P=pcs(g,col,"p"),en=pcs(g,opp(col),"p"),d=fwd(col);let v=0;
       for(const p of P){v+=col==="w"?6-p.r:p.r-1;if(isPassed(p,col,en))v++;if(P.some(q=>q.r===p.r-d&&Math.abs(q.c-p.c)===1))v++}
       s+=(col==="w"?1:-1)*v}return s}},
+  {id:"eg_square",name:"Passed pawns the enemy king cannot catch (square rule)",tier:2,weight:100,on:false,phase:"end",
+    // A passed pawn with a clear path promotes if the enemy king is outside its square: king distance to the promotion square > pawn moves left (+1 when the king is to move).
+    fn:g=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p"),ek=kingSq(g,opp(col));if(!ek)continue;let v=0;
+      for(const p of pcs(g,col,"p")){if(!isPassed(p,col,en))continue;const goal=col==="w"?0:7,d=Math.abs(goal-p.r),moves=(col==="w"?p.r===6:p.r===1)?d-1:d;
+        let clear=true;for(let r=p.r+fwd(col);r!==goal+fwd(col);r+=fwd(col))if(g.get(sqn(r,p.c))){clear=false;break}
+        if(!clear)continue;const dist=Math.max(Math.abs(ek[0]-goal),Math.abs(ek[1]-p.c));
+        if(dist>moves+(g.turn()===col?0:1))v++}
+      s+=(col==="w"?1:-1)*v}return s}},
+  {id:"eg_passed",name:"Passed pawns must be pushed",tier:2,weight:100,on:false,phase:"end",
+    fn:g=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p");let v=0;
+      for(const p of pcs(g,col,"p"))if(isPassed(p,col,en))v+=col==="w"?6-p.r:p.r-1;
+      s+=(col==="w"?1:-1)*v}return s}},
   {id:"order",name:"Tie-break: captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in their default order",tier:"Last",fixed:true},
 ];
 const KEY="cc_eng_rules";
-RULES.forEach(r=>{r.phase="all"});
+RULES.forEach(r=>{r.phase=r.phase||"all"});
 const PH={end:12};
 const DEF=JSON.parse(JSON.stringify(RULES.map(r=>({id:r.id,on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase})))),DPH={end:PH.end};
 try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");if(c._ph){if(c._ph.end>=2)PH.end=Math.round(c._ph.end)}const pv=c._ph&&c._ph.v===4;RULES.forEach(r=>{if(pv&&!r.fixed&&c[r.id]&&["all","end"].includes(c[r.id].phase))r.phase=c[r.id].phase;if((!r.fixed||r.depth!=null)&&c[r.id]){if(r.depth!=null&&isFinite(c[r.id].depth)&&c[r.id].depth>=1)r.depth=Math.round(c[r.id].depth);if(!r.always&&typeof c[r.id].on==="boolean")r.on=c[r.id].on;if(isFinite(c[r.id].weight))r.weight=+c[r.id].weight;if(r.vals&&c[r.id].vals)for(const k of "pnbrq")if(isFinite(c[r.id].vals[k]))r.vals[k]=+c[r.id].vals[k]}})}catch(e){}
