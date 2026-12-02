@@ -18,7 +18,7 @@ root.innerHTML=`<div class="pl-left"><div class="pl-wrap" id="plWrap"><div class
 ${E?"":`<div class="pl-card"><div class="pl-lbl">Play as</div><div class="seg" id="plColor"><button data-v="w">White</button><button data-v="r" class="on">Random</button><button data-v="b">Black</button></div></div>`}
 ${E?"":`<div class="pl-card"><div class="pl-lbl">Time control</div><div class="seg" id="plTc"><button data-v="none" class="on">No clock</button><button data-v="10+5">10+5</button><button data-v="15+10">15+10</button></div></div>`}
 ${E?"":`<div class="pl-card"><div class="pl-lbl">Engine strength <span class="pl-evr"><span id="plAv"></span><span id="plElo">1000</span></span></div><input type="range" id="plStr" min="1000" max="3100" step="100" value="1000"><div class="pl-ticks"><span>1000</span><span class="pl-lw" id="plLw"></span><span>3100</span></div></div>`}
-${E?`<div class="pl-card"><div class="pl-lbl"><div>Steps</div><div class="eng-clr"><button class="pl-btn" id="plDesel">Deselect all</button><button class="pl-btn" id="plReset">Reset</button></div></div><div class="tscroll"><table class="eng-rules"><thead><tr><th>#</th><th>Step</th><th>Tier</th><th></th><th>On</th></tr></thead><tbody id="plRules"></tbody></table></div></div><div class="pl-card eng-m"><div class="pl-lbl">Match</div><div class="eng-row"><span>Play as</span><div class="seg" id="plColor"><button data-v="w">White</button><button data-v="r" class="on">Random</button><button data-v="b">Black</button></div></div><div class="eng-str"><div class="eng-row"><span>Stockfish strength</span><span class="pl-evr"><span id="plAv"></span><span id="plElo">1000</span></span></div><input type="range" id="plStr" min="1000" max="3100" step="100" value="1000"><div class="pl-ticks"><span>1000</span><span class="pl-lw" id="plLw"></span><span>3100</span></div></div><div class="eng-rr"><div class="eng-row"><span>Games</span><input class="pl-in" id="plGames" type="number" min="1" max="500" value="10"></div><div class="eng-row"><span>Search depth</span><div class="seg" id="plDepth"><button data-v="1">1</button><button data-v="2" class="on">2</button><button data-v="3">3</button></div></div></div><button class="pl-btn main" id="plNew">Start match</button></div>`:`<button class="pl-btn main" id="plNew">Start game</button>`}${E?`<div class="pl-card" id="plMatchS"></div>`:""}
+${E?`<div class="pl-card"><div class="pl-lbl"><div>Steps</div><div class="eng-clr"><button class="pl-btn" id="plDesel">Deselect all</button><button class="pl-btn" id="plReset">Reset</button></div></div><div class="tscroll"><table class="eng-rules"><thead><tr><th>#</th><th>Step</th><th>Tier</th><th></th><th>On</th></tr></thead><tbody id="plRules"></tbody></table></div></div><div class="pl-card eng-m"><div class="pl-lbl">Match</div><div class="eng-row"><span>Play as</span><div class="seg" id="plColor"><button data-v="w">White</button><button data-v="r" class="on">Random</button><button data-v="b">Black</button></div></div><div class="eng-str"><div class="eng-row"><span>Stockfish strength</span><span class="pl-evr"><span id="plAv"></span><span id="plElo">1000</span></span></div><input type="range" id="plStr" min="1000" max="3100" step="100" value="1000"><div class="pl-ticks"><span>1000</span><span class="pl-lw" id="plLw"></span><span>3100</span></div></div><div class="eng-rr"><div class="eng-row"><span>Games</span><input class="pl-in" id="plGames" type="number" min="1" max="500" value="10"></div><div class="eng-row"><span>Parallel</span><input class="pl-in" id="plPar" type="number" min="1" max="16" value="4"></div><div class="eng-row"><span>Search depth</span><div class="seg" id="plDepth"><button data-v="1">1</button><button data-v="2" class="on">2</button><button data-v="3">3</button></div></div></div><button class="pl-btn main" id="plNew">Start match</button></div>`:`<button class="pl-btn main" id="plNew">Start game</button>`}${E?`<div class="pl-card" id="plMatchS"></div>`:""}
 ${E?"":`<div class="pl-card" id="plAnaCard"><div class="pl-lbl">Analyze</div><textarea class="pl-in" id="plImp" rows="3" spellcheck="false" placeholder="Paste PGN or FEN"></textarea><div class="pl-err" id="plImpErr"></div><button class="pl-btn" id="plImpGo">Analyze</button></div>`}
 <div class="pl-card" id="plSaved"><div class="pl-lbl"><div>Saved games <span id="plGCnt"></span></div>${E?`<div class="eng-clr" id="plGClr"></div>`:""}</div><div class="pl-glist" id="plGList"></div></div>
 </div>
@@ -40,7 +40,7 @@ function makeEngine(path){
   const send=c=>w.postMessage(c);
   const wait=(test)=>new Promise(res=>{const f=l=>{if(test(l)){lis=lis.filter(x=>x!==f);res(l)}};lis.push(f)});
   const ready=(async()=>{send("uci");await wait(l=>l==="uciok");send("isready");await wait(l=>l==="readyok")})();
-  return {send,wait,ready,on:f=>{lis.push(f);return()=>{lis=lis.filter(x=>x!==f)}}};
+  return {send,wait,ready,kill:()=>w.terminate(),on:f=>{lis.push(f);return()=>{lis=lis.filter(x=>x!==f)}}};
 }
 let playEng=null,analEng=null;
 const getPlay=()=>playEng||(playEng=makeEngine("lib/stockfish-19-lite-single.js"));
@@ -365,13 +365,15 @@ function showPromo(from,to){
 function playSearch(eng,cmds,still){const run=async()=>{if(!still())return null;cmds.forEach(c=>eng.send(c));return eng.wait(x=>x.startsWith("bestmove"))},p=(eng.q||Promise.resolve()).then(run,run);eng.q=p.catch(()=>{});return p}
 let rw=null,rwBusy=false,rwId=0;
 const getRW=()=>{if(rw&&rwBusy){rw.terminate();rw=null}if(!rw){const sc=document.querySelector('script[src^="rules.js"]'),q=sc?(sc.getAttribute("src").split("?")[1]||""):"";rw=new Worker("rules-worker.js"+(q?"?"+q:""))}return rw};
+const ruleCfg=()=>RuleEngine.rules.filter(r=>!r.fixed||r.depth!=null).map(r=>({id:r.id,on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase}));
+const rwPath=()=>{const sc=document.querySelector('script[src^="rules.js"]'),q=sc?(sc.getAttribute("src").split("?")[1]||""):"";return "rules-worker.js"+(q?"?"+q:"")};
 function ruleMove(){
   st.thinking=true;renderStatus();const gen=++st.gen,w=getRW(),id=++rwId;rwBusy=true;
   w.onmessage=e=>{if(e.data.id!==id)return;rwBusy=false;if(gen!==st.gen||st.over)return;
     const r=e.data.r;st.thinking=false;if(!r){render();return}
     st.rx={san:r.san,score:r.score,mate:r.mate,parts:r.parts,nodes:r.nodes,excluded:r.excluded};
     applied(st.game.move(r.move))};
-  w.postMessage({id,startFen:st.startFen,sans:hist().map(m=>m.san),depth:st.depth,ph:RuleEngine.ph,cfg:RuleEngine.rules.filter(r=>!r.fixed||r.depth!=null).map(r=>({id:r.id,on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase}))});
+  w.postMessage({id,startFen:st.startFen,sans:hist().map(m=>m.san),depth:st.depth,ph:RuleEngine.ph,cfg:ruleCfg()});
 }
 async function maybeEngine(){
   if(st.mode!=="play"||st.over)return;
@@ -649,7 +651,7 @@ if(E)$("plGClr").addEventListener("click",e=>{const t=e.target.closest("button")
 if(!E){$("plImp").addEventListener("input",()=>{$("plImpErr").textContent=""});$("plImpGo").addEventListener("click",importGame);}
 $("plGList").addEventListener("click",e=>{const bx=e.target.closest("[data-bdel],[data-byes],[data-bno]");if(bx){e.preventDefault();
     if(bx.dataset.bdel)bdAsk=+bx.dataset.bdel;
-    else{if(bx.dataset.byes){const id=+bx.dataset.byes,B=loadB(),b=B.find(x=>x.id===id);if(b){if(st.match&&st.match.id===id)st.match.on=false;const ids=new Set(b.games||[]);
+    else{if(bx.dataset.byes){const id=+bx.dataset.byes,B=loadB(),b=B.find(x=>x.id===id);if(b){if(st.match&&st.match.id===id)stopMatch();const ids=new Set(b.games||[]);
       try{const dl=JSON.parse(localStorage.getItem(gk+"_del")||"[]");ids.forEach(x=>dl.push(x));localStorage.setItem(gk+"_del",JSON.stringify(dl))}catch(er){}
       saveGames(loadGames().filter(g=>!ids.has(g.id)));saveB(B.filter(x=>x.id!==id))}}bdAsk=null}
     renderSaved();return}
@@ -657,7 +659,7 @@ $("plGList").addEventListener("click",e=>{const bx=e.target.closest("[data-bdel]
 $("plCopy").addEventListener("click",async()=>{const t=buildPgn(),b=$("plCopy");let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{ok=document.execCommand("copy")}catch(e2){}ta.remove()}
   b.textContent=ok?"Copied ✓":"Copy failed";setTimeout(()=>{b.textContent="Copy PGN"},1500)});
 renderSaved();setLastWin();
-const again=()=>{if(st.match)st.match.on=false;closePromo();st.pre=null;resetVars();renderSaved();setLastWin();st.mode="play";st.startFen=STD;st.gen++;st.analGen=(st.analGen||0)+1;st.phase="setup";st.game=new Chess();st.view=0;st.over=null;st.anal=null;st.analyzing=false;st.running=false;st.sel=null;render()};$("plAgainTop").addEventListener("click",again);
+const again=()=>{stopMatch();closePromo();st.pre=null;resetVars();renderSaved();setLastWin();st.mode="play";st.startFen=STD;st.gen++;st.analGen=(st.analGen||0)+1;st.phase="setup";st.game=new Chess();st.view=0;st.over=null;st.anal=null;st.analyzing=false;st.running=false;st.sel=null;render()};$("plAgainTop").addEventListener("click",again);
 $("plFlip").addEventListener("click",()=>{st.flip=!st.flip;render()});
 const pop=$("plPop");$("plGear").addEventListener("click",e=>{e.stopPropagation();pop.classList.toggle("on")});document.addEventListener("pointerdown",e=>{if(!e.target.closest("#plPop,#plGear"))pop.classList.remove("on")},true);
 $("plSound").checked=SET.sound;$("plLegal").checked=SET.legal;
@@ -668,12 +670,42 @@ const rsB=$("plResign");
 const modal=$("plModal");rsB.addEventListener("click",e=>{e.stopPropagation();if(!st.over)modal.classList.toggle("on")});
 $("plMNo").addEventListener("click",()=>modal.classList.remove("on"));document.addEventListener("pointerdown",e=>{if(!e.target.closest(".pl-rsw"))modal.classList.remove("on")},true);
 $("plMYes").addEventListener("click",()=>{modal.classList.remove("on");if(!st.over)finish("You resigned, engine wins")});
-$("plAnalyze").addEventListener("click",analyze);
-function startMatch(){st.match={id:Date.now(),n:Math.max(1,Math.min(500,+$("plGames").value||1)),played:0,w:0,d:0,l:0,elo:st.elo,depth:st.depth,first:st.colorPick,on:true,games:[],rules:RuleEngine.rules.filter(r=>r.depth!=null||(!r.fixed&&r.on)).map(r=>r.depth!=null?{name:r.name,depth:r.depth}:r.kind?{name:r.name}:{name:r.name,weight:r.weight,vals:r.vals,phase:r.phase})};putB(st.match);newGame()}
+$("plAnalyze").addEventListener("click",analyze);document.addEventListener("click",e=>{if(e.target.id==="plStopM"){stopMatch();render()}});
+function startMatch(){stopMatch();const par=Math.max(1,Math.min(16,Math.round(+$("plPar").value)||1));
+  st.match={id:Date.now(),n:Math.max(1,Math.min(500,+$("plGames").value||1)),played:0,w:0,d:0,l:0,elo:st.elo,depth:st.depth,first:st.colorPick,on:true,games:[],rules:RuleEngine.rules.filter(r=>r.depth!=null||(!r.fixed&&r.on)).map(r=>r.depth!=null?{name:r.name,depth:r.depth}:r.kind?{name:r.name}:{name:r.name,weight:r.weight,vals:r.vals,phase:r.phase})};putB(st.match);
+  if(par>1)runPar(st.match,par);else newGame()}
+function stopMatch(){const M=st.match;if(M){M.on=false;if(M.kill)M.kill()}}
+// Headless match: N games at once, each with its own rules worker and Stockfish, no board drawn; results go to the same saved games and batch.
+let lastGid=0;
+function runPar(M,N){
+  M.par=true;M.started=0;M.ws=[];M.cfg=ruleCfg();M.ph=Object.assign({},RuleEngine.ph);
+  M.kill=()=>{M.ws.forEach(f=>{try{f()}catch(e){}});M.ws=[]};
+  st.phase="setup";st.mode="play";render();
+  let alive=N;
+  const slot=async()=>{
+    const sf=makeEngine("lib/stockfish-19-lite-single.js"),rw=new Worker(rwPath());M.ws.push(()=>sf.kill(),()=>rw.terminate());
+    await sf.ready;let rid=0;
+    const askRules=(sans)=>new Promise(res=>{const id=++rid;rw.onmessage=e=>{if(e.data.id===id)res(e.data.r)};rw.postMessage({id,startFen:STD,sans,depth:M.depth,ph:M.ph,cfg:M.cfg})});
+    const opts=M.elo>=1320?["setoption name Skill Level value 20","setoption name UCI_LimitStrength value true","setoption name UCI_Elo value "+M.elo]:["setoption name UCI_LimitStrength value false","setoption name Skill Level value "+Math.round((M.elo-1000)/100)];
+    const go=M.elo<1320?"go depth "+(1+Math.round((M.elo-1000)/100)):"go nodes 100000";
+    while(M.on&&M.started<M.n){
+      const idx=M.started++,user=M.first==="r"?(Math.random()<.5?"w":"b"):(idx%2?(M.first==="w"?"b":"w"):M.first),g=new Chess();
+      sf.send("ucinewgame");
+      while(M.on&&!g.isGameOver()&&g.history().length<1000){
+        if(g.turn()===user){const r=await askRules(g.history());if(!M.on)return;const mv=r&&r.move||(g.moves({verbose:true})[0]);g.move({from:mv.from,to:mv.to,promotion:mv.promotion})}
+        else{[...opts,"position fen "+g.fen(),go].forEach(c=>sf.send(c));const l=await sf.wait(x=>x.startsWith("bestmove"));if(!M.on)return;const u=l.split(" ")[1];if(!u||u==="(none)")break;g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]})}}
+      if(!M.on)return;
+      let res="1/2-1/2",msg="Draw by 50-move rule";
+      if(g.isCheckmate()){const youWin=g.turn()!==user;res=(youWin?user==="w":user!=="w")?"1-0":"0-1";msg=youWin?"Checkmate, you win":"Checkmate, engine wins"}
+      else if(g.isStalemate())msg="Draw by stalemate";else if(g.isThreefoldRepetition())msg="Draw by repetition";else if(g.isInsufficientMaterial())msg="Draw, insufficient material";
+      const id=lastGid=Math.max(Date.now(),lastGid+1),a=loadGames();a.unshift({id,date:id,user,elo:M.elo,tc:"none",res,msg,moves:g.history(),times:[]});saveGames(a);
+      M.played++;if(res===(user==="w"?"1-0":"0-1"))M.w++;else if(res==="1/2-1/2")M.d++;else M.l++;M.games.push(id);putB(M);renderSaved();render()}
+    if(--alive===0){M.on=false;M.kill();render()}};
+  for(let k=0;k<N;k++)slot()}
 function matchNext(){const M=st.match;if(!M||!M.on)return;const R=RES();M.played++;if(R===(st.user==="w"?"1-0":"0-1"))M.w++;else if(R==="1/2-1/2")M.d++;else M.l++;if(st.gid)M.games.push(st.gid);putB(M);renderSaved();
   if(M.played<M.n)setTimeout(()=>{if(M.on&&st.match===M)newGame()},1500);else M.on=false}
 const matchHtml=()=>{const M=st.match,s=M.played?(M.w+M.d/2)/M.played:0,perf=perfOf(M);
-  return `<div class="pl-lbl">Match vs Stockfish ${M.elo}</div><div class="eng-res"><span>Games <b>${M.played}/${M.n}</b></span><span>W <b>${M.w}</b></span><span>D <b>${M.d}</b></span><span>L <b>${M.l}</b></span><span>Score <b>${M.played?Math.round(s*1000)/10+"%":"—"}</b></span><span>Elo ≈ <b>${perf}</b></span></div>`};
+  return `<div class="pl-lbl">Match vs Stockfish ${M.elo}</div><div class="eng-res"><span>Games <b>${M.played}/${M.n}</b></span><span>W <b>${M.w}</b></span><span>D <b>${M.d}</b></span><span>L <b>${M.l}</b></span><span>Score <b>${M.played?Math.round(s*1000)/10+"%":"—"}</b></span><span>Elo ≈ <b>${perf}</b></span>${M.par&&M.on?`<button class="pl-btn" id="plStopM">Stop</button>`:""}</div>`};
 const f2=v=>(v>=0?"+":"")+(v/100).toFixed(2);
 const rxHtml=()=>{const x=st.rx;if(!x)return `<div class="pl-lbl">Rules engine move</div><div class="eng-mut">—</div>`;
   return `<div class="pl-lbl">Rules engine move <b>${esc(x.san)}</b><span>${x.mate?(x.score>0?"Mate found":"Getting mated"):f2(x.score)} · ${x.nodes} nodes${x.excluded?` · ${x.excluded} excluded`:""}</span></div><table class="eng-rx">${x.parts.map(p=>`<tr><td>${esc(p.name)}</td><td>${f2(p.v)}</td></tr>`).join("")||`<tr><td class="eng-mut">No active rules</td><td></td></tr>`}</table>`};
@@ -716,6 +748,11 @@ const origRender=render;
 render=function(){origRender();updLinesOpts();if(E)renderEng();requestAnimationFrame(fit)};
 const [base]=TCS[st.tc];st.clock={w:base*1000,b:base*1000};
 render();
+if(E){const gp=new URLSearchParams(location.search).get("game");if(gp)openSaved(+gp);
+  const opn=e=>{const r=e.target.closest("[data-gid]");if(!r||e.target.closest("button"))return false;window.open(location.pathname+"?game="+r.dataset.gid,"_blank");return true};
+  $("plGList").addEventListener("mousedown",e=>{if(e.button===1)e.preventDefault()});
+  $("plGList").addEventListener("auxclick",e=>{if(e.button===1)opn(e)});
+  $("plGList").addEventListener("click",e=>{if((e.ctrlKey||e.metaKey)&&opn(e)){e.stopImmediatePropagation();e.preventDefault()}},true)}
 };
 mountPlay("play","cc_games");
 mountPlay("engine","cc_eng_games",true);

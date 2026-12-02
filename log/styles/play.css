@@ -1734,3 +1734,4 @@ header>.themebtn,.syncw {
 .eng-rules tr.ph td { padding-top: 12px; font-weight: 600; font-size: 12px; color: var(--muted, #999); }
 .eng-rules tr.ph input { width: 56px; padding: 2px 4px; margin: 0 4px; }
 .eng-rules tr.phe td { color: var(--muted, #999); font-size: 12px; opacity: .7; }
+.eng-res #plStopM { margin-left: auto; padding: 2px 12px; font-size: 12px; }
