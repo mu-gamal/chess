@@ -371,7 +371,7 @@ function ruleMove(){
     const r=e.data.r;st.thinking=false;if(!r){render();return}
     st.rx={san:r.san,score:r.score,mate:r.mate,parts:r.parts,nodes:r.nodes,excluded:r.excluded};
     applied(st.game.move(r.move))};
-  w.postMessage({id,startFen:st.startFen,sans:hist().map(m=>m.san),depth:st.depth,cfg:RuleEngine.rules.filter(r=>!r.fixed||r.depth!=null).map(r=>({id:r.id,on:r.on,weight:r.weight,vals:r.vals,depth:r.depth}))});
+  w.postMessage({id,startFen:st.startFen,sans:hist().map(m=>m.san),depth:st.depth,ph:RuleEngine.ph,cfg:RuleEngine.rules.filter(r=>!r.fixed||r.depth!=null).map(r=>({id:r.id,on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase}))});
 }
 async function maybeEngine(){
   if(st.mode!=="play"||st.over)return;
@@ -669,7 +669,7 @@ const modal=$("plModal");rsB.addEventListener("click",e=>{e.stopPropagation();if
 $("plMNo").addEventListener("click",()=>modal.classList.remove("on"));document.addEventListener("pointerdown",e=>{if(!e.target.closest(".pl-rsw"))modal.classList.remove("on")},true);
 $("plMYes").addEventListener("click",()=>{modal.classList.remove("on");if(!st.over)finish("You resigned, engine wins")});
 $("plAnalyze").addEventListener("click",analyze);
-function startMatch(){st.match={id:Date.now(),n:Math.max(1,Math.min(500,+$("plGames").value||1)),played:0,w:0,d:0,l:0,elo:st.elo,depth:st.depth,first:st.colorPick,on:true,games:[],rules:RuleEngine.rules.filter(r=>r.depth!=null||(!r.fixed&&r.on)).map(r=>r.depth!=null?{name:r.name,depth:r.depth}:r.kind?{name:r.name}:{name:r.name,weight:r.weight,vals:r.vals})};putB(st.match);newGame()}
+function startMatch(){st.match={id:Date.now(),n:Math.max(1,Math.min(500,+$("plGames").value||1)),played:0,w:0,d:0,l:0,elo:st.elo,depth:st.depth,first:st.colorPick,on:true,games:[],rules:RuleEngine.rules.filter(r=>r.depth!=null||(!r.fixed&&r.on)).map(r=>r.depth!=null?{name:r.name,depth:r.depth}:r.kind?{name:r.name}:{name:r.name,weight:r.weight,vals:r.vals,phase:r.phase})};putB(st.match);newGame()}
 function matchNext(){const M=st.match;if(!M||!M.on)return;const R=RES();M.played++;if(R===(st.user==="w"?"1-0":"0-1"))M.w++;else if(R==="1/2-1/2")M.d++;else M.l++;if(st.gid)M.games.push(st.gid);putB(M);renderSaved();
   if(M.played<M.n)setTimeout(()=>{if(M.on&&st.match===M)newGame()},1500);else M.on=false}
 const matchHtml=()=>{const M=st.match,s=M.played?(M.w+M.d/2)/M.played:0,perf=perfOf(M);
@@ -681,11 +681,13 @@ function renderEng(){
   ["plMatch","plMatchS"].forEach(id=>{const el=$(id);el.style.display=st.match?"":"none";if(st.match)el.innerHTML=matchHtml()});
   const rx=$("plRx");rx.style.display=st.mode==="play"&&st.phase==="game"?"":"none";rx.innerHTML=rxHtml();
 }
-function renderRules(){let n=0;$("plRules").innerHTML=RuleEngine.rules.map((r,i)=>`<tr${r.fixed?' class="fx"':""}><td>${r.fixed?"★":++n}</td><td>${esc(r.name)}${r.vals?`<div class="eng-vals">${[..."pnbrq"].map(k=>`<label>${k.toUpperCase()}<input class="pl-in" type="number" step="0.05" data-i="${i}" data-v="${k}" value="${r.vals[k]}"></label>`).join("")}</div>`:""}</td><td>${r.tier}</td><td>${r.depth!=null?`<label class="eng-dl">Depth <input class="pl-in eng-w" type="number" min="1" max="12" step="1" data-d="${i}" value="${r.depth}"></label>`:r.fixed||r.kind?"—":`<label class="eng-dl">Weight <input class="pl-in eng-w" type="number" step="1" data-w="${i}" value="${r.weight}"></label>`}</td><td><input type="checkbox" data-on="${i}" ${r.fixed||r.on?"checked":""} ${r.fixed||r.always?"disabled":""}></td></tr>`).join("")}
+function renderRules(){let n=0;const P=RuleEngine.ph,G=[["all","General: every phase"],["open",`Opening: up to move <input class="pl-in eng-w" type="number" min="1" max="99" data-ph="open" value="${P.open}">`],["mid","Middlegame: everything else"],["end",`Endgame: pieces on board at most <input class="pl-in eng-w" type="number" min="2" max="32" data-ph="end" value="${P.end}">`]];
+  const row=(r,i)=>`<tr${r.fixed?' class="fx"':""}><td>${r.fixed?"★":++n}</td><td>${esc(r.name)}${r.vals?`<div class="eng-vals">${[..."pnbrq"].map(k=>`<label>${k.toUpperCase()}<input class="pl-in" type="number" step="0.05" data-i="${i}" data-v="${k}" value="${r.vals[k]}"></label>`).join("")}</div>`:""}</td><td>${r.tier}</td><td>${r.depth!=null?`<label class="eng-dl">Depth <input class="pl-in eng-w" type="number" min="1" max="12" step="1" data-d="${i}" value="${r.depth}"></label>`:r.fixed||r.kind?"—":`<label class="eng-dl">Weight <input class="pl-in eng-w" type="number" step="1" data-w="${i}" value="${r.weight}"></label>`}</td><td><input type="checkbox" data-on="${i}" ${r.fixed||r.on?"checked":""} ${r.fixed||r.always?"disabled":""}></td></tr>`;
+  const R=RuleEngine.rules;$("plRules").innerHTML=G.map(([k,t])=>{const it=R.map((r,i)=>[r,i]).filter(([r])=>r.phase===k);const last=it.filter(([r])=>r.id==="order"),rest=it.filter(([r])=>r.id!=="order");return `<tr class="ph"><td colspan="5">${t}</td></tr>`+(it.length?"":`<tr class="phe"><td colspan="5">No steps</td></tr>`)+rest.concat(last).map(([r,i])=>row(r,i)).join("")}).join("")}
 if(E){
   renderRules();
   $("plDesel").addEventListener("click",()=>{RuleEngine.rules.forEach(r=>{if(!r.fixed&&!r.always)r.on=false});RuleEngine.save();renderRules()});
-  $("plRules").addEventListener("change",e=>{const t=e.target,R=RuleEngine.rules;if(t.dataset.w!=null&&isFinite(parseFloat(t.value)))R[+t.dataset.w].weight=parseFloat(t.value);else if(t.dataset.d!=null){const n=Math.round(parseFloat(t.value));if(n>=1&&n<=12)R[+t.dataset.d].depth=n;else t.value=R[+t.dataset.d].depth}else if(t.dataset.v!=null){if(isFinite(parseFloat(t.value)))R[+t.dataset.i].vals[t.dataset.v]=parseFloat(t.value)}else if(t.dataset.on!=null)R[+t.dataset.on].on=t.checked;RuleEngine.save()});
+  $("plRules").addEventListener("change",e=>{const t=e.target,R=RuleEngine.rules;if(t.dataset.w!=null&&isFinite(parseFloat(t.value)))R[+t.dataset.w].weight=parseFloat(t.value);else if(t.dataset.d!=null){const n=Math.round(parseFloat(t.value));if(n>=1&&n<=12)R[+t.dataset.d].depth=n;else t.value=R[+t.dataset.d].depth}else if(t.dataset.v!=null){if(isFinite(parseFloat(t.value)))R[+t.dataset.i].vals[t.dataset.v]=parseFloat(t.value)}else if(t.dataset.on!=null)R[+t.dataset.on].on=t.checked;else if(t.dataset.ph!=null){const n=Math.round(parseFloat(t.value));if(n>=1)RuleEngine.ph[t.dataset.ph]=n;else t.value=RuleEngine.ph[t.dataset.ph]}RuleEngine.save()});
   seg("plDepth",v=>{st.depth=+v});
 }
 

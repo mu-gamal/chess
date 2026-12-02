@@ -1730,3 +1730,7 @@ header>.themebtn,.syncw {
 .eng-bx .pl-btn { padding: 2px 10px; font-size: 12px; border-radius: 7px; }
 .eng-bx .pl-btn.gy { background: #c94f4f; border-color: #c94f4f; color: #fff; }
 .eng-dl { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+
+.eng-rules tr.ph td { padding-top: 12px; font-weight: 600; font-size: 12px; color: var(--muted, #999); }
+.eng-rules tr.ph input { width: 56px; padding: 2px 4px; margin: 0 4px; }
+.eng-rules tr.phe td { color: var(--muted, #999); font-size: 12px; opacity: .7; }

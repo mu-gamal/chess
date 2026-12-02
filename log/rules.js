@@ -69,12 +69,17 @@ const RULES=[
   {id:"order",name:"Tie-break: captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in their default order",tier:"Last",fixed:true},
 ];
 const KEY="cc_eng_rules";
-try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");RULES.forEach(r=>{if((!r.fixed||r.depth!=null)&&c[r.id]){if(r.depth!=null&&isFinite(c[r.id].depth)&&c[r.id].depth>=1)r.depth=Math.round(c[r.id].depth);if(!r.always&&typeof c[r.id].on==="boolean")r.on=c[r.id].on;if(isFinite(c[r.id].weight))r.weight=+c[r.id].weight;if(r.vals&&c[r.id].vals)for(const k of "pnbrq")if(isFinite(c[r.id].vals[k]))r.vals[k]=+c[r.id].vals[k]}})}catch(e){}
-const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed||r.depth!=null)c[r.id]={on:r.on,weight:r.weight,vals:r.vals,depth:r.depth}});localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
+RULES.forEach(r=>{r.phase=r.fixed?"all":"mid"});
+const PH={open:10,end:12};
+try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");if(c._ph){if(c._ph.open>=1)PH.open=Math.round(c._ph.open);if(c._ph.end>=2)PH.end=Math.round(c._ph.end)}const pv=c._ph&&c._ph.v===2;RULES.forEach(r=>{if(pv&&!r.fixed&&c[r.id]&&["all","open","mid","end"].includes(c[r.id].phase))r.phase=c[r.id].phase;if((!r.fixed||r.depth!=null)&&c[r.id]){if(r.depth!=null&&isFinite(c[r.id].depth)&&c[r.id].depth>=1)r.depth=Math.round(c[r.id].depth);if(!r.always&&typeof c[r.id].on==="boolean")r.on=c[r.id].on;if(isFinite(c[r.id].weight))r.weight=+c[r.id].weight;if(r.vals&&c[r.id].vals)for(const k of "pnbrq")if(isFinite(c[r.id].vals[k]))r.vals[k]=+c[r.id].vals[k]}})}catch(e){}
+const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed||r.depth!=null)c[r.id]={on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase}});c._ph={open:PH.open,end:PH.end,v:2};localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
 
 const MATE=1e6,QD=4,EXT_PLIES=6,EXT_NODES=5000,CHK_NODES=100000;
-const evaluate=(g,ctx)=>{ctx.an=null;let s=0;const parts=[];for(const r of RULES){if(r.fixed||r.kind||!r.on)continue;const v=r.fn(g,ctx)*r.weight;s+=v;parts.push({name:r.name,v})}
-  for(const r of RULES)if(r.kind==="scale"&&r.on&&r.test(g)){const v=s*(r.factor-1);s+=v;parts.push({name:r.name,v})}
+// Phase: endgame when the pieces on the board (kings and pawns included) are at most PH.end, else opening up to move PH.open, else middlegame.
+const phaseOf=g=>{let n=0;for(const row of g.board())for(const p of row)if(p)n++;return n<=PH.end?"end":(+g.fen().split(" ")[5]||1)<=PH.open?"open":"mid"};
+const act=(r,ctx)=>r.on&&(r.phase==="all"||r.phase===ctx.ph);
+const evaluate=(g,ctx)=>{ctx.an=null;let s=0;const parts=[];for(const r of RULES){if(r.fixed||r.kind||!act(r,ctx))continue;const v=r.fn(g,ctx)*r.weight;s+=v;parts.push({name:r.name,v})}
+  for(const r of RULES)if(r.kind==="scale"&&act(r,ctx)&&r.test(g)){const v=s*(r.factor-1);s+=v;parts.push({name:r.name,v})}
   return {s,parts}};
 const pri=m=>(m.captured?V[m.captured]*10-V[m.piece]:-100)+(m.promotion?90:0);
 const ord=ms=>ms.sort((a,b)=>pri(b)-pri(a));
@@ -82,7 +87,7 @@ const mv=m=>({from:m.from,to:m.to,promotion:m.promotion});
 const chk=g=>g.inCheck?g.inCheck():g.isCheck();
 
 function best(g,depth){
-  let nodes=0;const ctx={me:g.turn()};
+  let nodes=0;const ctx={me:g.turn(),ph:phaseOf(g)};
   const stat=g=>(g.turn()==="w"?1:-1)*evaluate(g,ctx).s;
   function q(g,a,b,d){nodes++;const sp=stat(g);if(sp>=b)return sp;if(sp>a)a=sp;if(d<=0)return a;
     for(const m of ord(g.moves({verbose:true}).filter(m=>m.captured||m.promotion))){g.move(mv(m));const v=-q(g,-b,-a,d-1);g.undo();if(v>=b)return v;if(v>a)a=v}
@@ -123,7 +128,7 @@ function best(g,depth){
   {const D2=depthOf("nomate");const safe=root.filter(m=>{g.move(mv(m));const r=mateChecks(g,CHK_NODES,D2);g.undo();return !r.m});
     if(safe.length&&safe.length<root.length){excluded=root.length-safe.length;root=safe}}
   // Exclusion stage (root only): drop moves an active exclude rule rejects; if all are dropped, keep them all.
-  const X=RULES.filter(r=>r.kind==="exclude"&&r.on);
+  const X=RULES.filter(r=>r.kind==="exclude"&&act(r,ctx));
   if(X.length){const keep=root.filter(m=>{g.move(mv(m));const bad=X.some(r=>r.test(g,ctx.me));g.undo();return !bad});if(keep.length){excluded+=root.length-keep.length;root=keep}}
   let bm=null,a=-Infinity;
   for(const m of root){g.move(mv(m));const v=-nm(g,depth-1,-Infinity,-a,1,0);g.undo();if(!bm||v>a){a=v;bm=m}}
@@ -131,5 +136,5 @@ function best(g,depth){
   const side=g.turn()==="w"?1:-1;g.move(mv(bm));const ev=evaluate(g,ctx);g.undo();
   return {move:mv(bm),san:bm.san,score:a,mate:Math.abs(a)>MATE/2,parts:ev.parts.map(p=>({name:p.name,v:p.v*side})),nodes,excluded};
 }
-window.RuleEngine={rules:RULES,save,best};
+window.RuleEngine={rules:RULES,ph:PH,phaseOf,save,best};
 })();
