@@ -36,8 +36,7 @@ const mk=f=>(g,ctx)=>sg(ctx.me)*f(g,ctx.me);
 // tier 1 = decisive chess laws (always on), tier 2+ = weighted rules summed into the score.
 // fn(g,ctx) returns (ctx.me = the rules engine color) a value from White's point of view; score = value * weight (centipawns).
 const RULES=[
-  {id:"mate",name:"Checkmate = win",tier:1,fixed:true},
-  {id:"draw",name:"Stalemate, repetition, 50-move, insufficient material = draw",tier:1,fixed:true},
+  {id:"matechk",name:"Forced mate by checks",tier:1,fixed:true},
   {id:"ext",name:"Extension: keep searching checks and single replies (6 plies, 5000 positions)",tier:"Search",kind:"search",on:true},
   {id:"material",name:"Material: values of my pieces minus the opponent's (piece values editable)",tier:2,weight:100,on:false,vals:MAT,
     fn:g=>{let s=0;g.board().forEach(row=>row.forEach(p=>{if(p)s+=(p.color==="w"?1:-1)*MAT[p.type]}));return s}},
@@ -51,7 +50,7 @@ const KEY="cc_eng_rules";
 try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");RULES.forEach(r=>{if(!r.fixed&&c[r.id]){if(typeof c[r.id].on==="boolean")r.on=c[r.id].on;if(isFinite(c[r.id].weight))r.weight=+c[r.id].weight;if(r.vals&&c[r.id].vals)for(const k of "pnbrq")if(isFinite(c[r.id].vals[k]))r.vals[k]=+c[r.id].vals[k]}})}catch(e){}
 const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed)c[r.id]={on:r.on,weight:r.weight,vals:r.vals}});localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
 
-const MATE=1e6,QD=4,EXT_PLIES=6,EXT_NODES=5000;
+const MATE=1e6,QD=4,EXT_PLIES=6,EXT_NODES=5000,CHK_NODES=5000;
 const evaluate=(g,ctx)=>{let s=0;const parts=[];for(const r of RULES){if(r.fixed||r.kind||!r.on)continue;const v=r.fn(g,ctx)*r.weight;s+=v;parts.push({name:r.name,v})}
   for(const r of RULES)if(r.kind==="scale"&&r.on&&r.test(g)){const v=s*(r.factor-1);s+=v;parts.push({name:r.name,v})}
   return {s,parts}};
@@ -77,9 +76,21 @@ function best(g,depth){
     let bv=-Infinity;
     for(const m of ord(ms)){g.move(mv(m));const v=-nm(g,d-1+e,-b,-a,ply+1,ext+e);g.undo();if(v>bv)bv=v;if(v>a)a=v;if(a>=b)break}
     return bv}
-  // Step 1: mate in one. If any legal move checkmates, play it at once, no search.
-  for(const m of g.moves({verbose:true})){g.move(mv(m));const mated=g.isCheckmate();g.undo();
-    if(mated)return {move:mv(m),san:m.san,score:MATE-1,mate:true,parts:[],nodes:0,excluded:0}}
+  // Step 1: forced mate by checks only (I only play checks, the opponent may answer with any legal move).
+  // No depth limit: deeper and deeper until the checks run out; a repeated position counts as a failure; capped at CHK_NODES positions.
+  {let cn=0,cut=false;
+    const key=h=>h.fen().split(" ").slice(0,4).join(" ");
+    const att=(h,d,path)=>{if(++cn>CHK_NODES||d<=0){cut=true;return null}
+      const k=key(h);if(path.has(k))return null;path.add(k);let hit=null;
+      for(const m of h.moves({verbose:true})){if(!/[+#]/.test(m.san))continue;
+        h.move(mv(m));const ok=def(h,d-1,path);h.undo();if(ok){hit=m;break}if(cn>CHK_NODES)break}
+      path.delete(k);return hit};
+    const def=(h,d,path)=>{if(++cn>CHK_NODES){cut=true;return false}
+      const ms=h.moves({verbose:true});if(!ms.length)return h.isCheckmate();if(h.isDraw())return false;
+      for(const m of ms){h.move(mv(m));const ok=att(h,d,path);h.undo();if(!ok)return false}return true};
+    for(let d=1;;d++){cut=false;const m=att(g,d,new Set());
+      if(m&&cn<=CHK_NODES)return {move:mv(m),san:m.san,score:MATE-(2*d-1),mate:true,parts:[],nodes:cn,excluded:0};
+      if(!cut||cn>CHK_NODES)break}}
   // Exclusion stage (root only): drop moves an active exclude rule rejects; if all are dropped, keep them all.
   let root=ord(g.moves({verbose:true}));const X=RULES.filter(r=>r.kind==="exclude"&&r.on);let excluded=0;
   if(X.length){const keep=root.filter(m=>{g.move(mv(m));const bad=X.some(r=>r.test(g,ctx.me));g.undo();return !bad});excluded=root.length-keep.length;if(keep.length)root=keep;else excluded=0}
