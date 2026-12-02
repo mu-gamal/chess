@@ -60,10 +60,11 @@ const RULES=[
     fn:(g,ctx)=>analysis(g,ctx).P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.length,0)},
   {id:"pv_moves",name:"Pieces: legal moves of each piece",tier:2,weight:100,on:false,
     fn:g=>movesOf(g,"w")-movesOf(g,"b")},
-  {id:"pv_attack",name:"Pieces: enemy pieces each piece attacks",tier:2,weight:100,on:false,
-    fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);return P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.filter(q=>{const t=B[q>>3][q&7];return t&&t.color!==p.color}).length,0)}},
-  {id:"pv_defend",name:"Pieces: own pieces each piece defends",tier:2,weight:100,on:false,
-    fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);return P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.filter(q=>{const t=B[q>>3][q&7];return t&&t.color===p.color}).length,0)}},
+  {id:"pv_attack",name:"Undefended pieces under attack: opponent's value minus mine",tier:2,weight:100,on:false,
+    // A piece counts (by its Material value) when an enemy piece covers its square and none of its own side does.
+    fn:(g,ctx)=>{const {P}=analysis(g,ctx),n={w:new Array(64).fill(0),b:new Array(64).fill(0)};
+      P.forEach(p=>p.cov.forEach(q=>n[p.color][q]++));
+      return P.reduce((s,p)=>{const q=p.r*8+p.f,o=p.color==="w"?"b":"w";return n[o][q]>0&&n[p.color][q]===0?s-sg(p.color)*MAT[p.type]:s},0)}},
   {id:"pv_pawn",name:"Pawns: steps advanced, +1 passed, +1 protected by a pawn",tier:2,weight:100,on:false,
     fn:g=>{let s=0;for(const col of["w","b"]){const P=pcs(g,col,"p"),en=pcs(g,opp(col),"p"),d=fwd(col);let v=0;
       for(const p of P){v+=col==="w"?6-p.r:p.r-1;if(isPassed(p,col,en))v++;if(P.some(q=>q.r===p.r-d&&Math.abs(q.c-p.c)===1))v++}
