@@ -16,6 +16,7 @@ const cnt=(g,o)=>g._moves?g._moves(o).length:g.moves(o).length;
 const movesOf=(g,c,o)=>{if(g.turn()===c)return cnt(g,o);
   try{g.move(null);const n=cnt(g,o);g.undo();return n}catch(e){}
   const f=g.fen().split(" ");f[1]=c;f[3]="-";try{return cnt(new window.ChessLib.Chess(f.join(" ")),o)}catch(e){return 0}};
+const MAT={p:0,n:0,b:0,r:0,q:0,k:0};
 const opp=c=>c==="w"?"b":"w",sg=c=>c==="w"?1:-1;
 // Endgame: the opponent has 5 or fewer pieces and pawns besides the king.
 const endgame=(g,me)=>{let n=0;for(const row of g.board())for(const p of row)if(p&&p.color!==me&&p.type!=="k")n++;return n<=5};
@@ -47,26 +48,28 @@ const analysis=(g,ctx)=>{if(ctx.an)return ctx.an;const B=g.board(),P=[];
 const RULES=[
   {id:"matechk",name:"Forced mate by checks",tier:1,fixed:true,depth:6},
   {id:"nomate",name:"Avoid moves allowing opponent forced mate by checks",tier:1,fixed:true,depth:6},
-  {id:"pv_cover",name:"Pieces: squares each piece covers now, after blockers (mine - opponent's)",tier:2,weight:100,on:false,
+  {id:"material",name:"Material: value of each piece type",tier:2,weight:100,on:true,always:true,vals:MAT,
+    fn:g=>{let s=0;g.board().forEach(row=>row.forEach(p=>{if(p)s+=(p.color==="w"?1:-1)*MAT[p.type]}));return s}},
+  {id:"pv_cover",name:"Pieces: squares each piece covers now, after blockers",tier:2,weight:100,on:false,
     fn:(g,ctx)=>analysis(g,ctx).P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.length,0)},
-  {id:"pv_moves",name:"Pieces: legal moves of each piece (mine - opponent's)",tier:2,weight:100,on:false,
+  {id:"pv_moves",name:"Pieces: legal moves of each piece",tier:2,weight:100,on:false,
     fn:g=>movesOf(g,"w")-movesOf(g,"b")},
-  {id:"pv_attack",name:"Pieces: enemy pieces each piece attacks (mine - opponent's)",tier:2,weight:100,on:false,
+  {id:"pv_attack",name:"Pieces: enemy pieces each piece attacks",tier:2,weight:100,on:false,
     fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);return P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.filter(q=>{const t=B[q>>3][q&7];return t&&t.color!==p.color}).length,0)}},
-  {id:"pv_defend",name:"Pieces: own pieces each piece defends (mine - opponent's)",tier:2,weight:100,on:false,
+  {id:"pv_defend",name:"Pieces: own pieces each piece defends",tier:2,weight:100,on:false,
     fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);return P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.filter(q=>{const t=B[q>>3][q&7];return t&&t.color===p.color}).length,0)}},
-  {id:"pv_safe",name:"Pieces: defenders minus attackers on each piece (mine - opponent's)",tier:2,weight:100,on:false,
+  {id:"pv_safe",name:"Pieces: defenders minus attackers on each piece",tier:2,weight:100,on:false,
     fn:(g,ctx)=>{const {P}=analysis(g,ctx),n={w:new Array(64).fill(0),b:new Array(64).fill(0)};
       P.forEach(p=>p.cov.forEach(q=>n[p.color][q]++));
       return P.reduce((s,p)=>{const q=p.r*8+p.f,o=p.color==="w"?"b":"w";return s+(p.color==="w"?1:-1)*(n[p.color][q]-n[o][q])},0)}},
-  {id:"pv_pawn",name:"Pawns: steps advanced, +1 passed, +1 protected by a pawn (mine - opponent's)",tier:2,weight:100,on:false,
+  {id:"pv_pawn",name:"Pawns: steps advanced, +1 passed, +1 protected by a pawn",tier:2,weight:100,on:false,
     fn:g=>{let s=0;for(const col of["w","b"]){const P=pcs(g,col,"p"),en=pcs(g,opp(col),"p"),d=fwd(col);let v=0;
       for(const p of P){v+=col==="w"?6-p.r:p.r-1;if(isPassed(p,col,en))v++;if(P.some(q=>q.r===p.r-d&&Math.abs(q.c-p.c)===1))v++}
       s+=(col==="w"?1:-1)*v}return s}},
   {id:"order",name:"Tie-break: captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in their default order",tier:"Last",fixed:true},
 ];
 const KEY="cc_eng_rules";
-try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");RULES.forEach(r=>{if((!r.fixed||r.depth!=null)&&c[r.id]){if(r.depth!=null&&isFinite(c[r.id].depth)&&c[r.id].depth>=1)r.depth=Math.round(c[r.id].depth);if(typeof c[r.id].on==="boolean")r.on=c[r.id].on;if(isFinite(c[r.id].weight))r.weight=+c[r.id].weight;if(r.vals&&c[r.id].vals)for(const k of "pnbrq")if(isFinite(c[r.id].vals[k]))r.vals[k]=+c[r.id].vals[k]}})}catch(e){}
+try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");RULES.forEach(r=>{if((!r.fixed||r.depth!=null)&&c[r.id]){if(r.depth!=null&&isFinite(c[r.id].depth)&&c[r.id].depth>=1)r.depth=Math.round(c[r.id].depth);if(!r.always&&typeof c[r.id].on==="boolean")r.on=c[r.id].on;if(isFinite(c[r.id].weight))r.weight=+c[r.id].weight;if(r.vals&&c[r.id].vals)for(const k of "pnbrq")if(isFinite(c[r.id].vals[k]))r.vals[k]=+c[r.id].vals[k]}})}catch(e){}
 const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed||r.depth!=null)c[r.id]={on:r.on,weight:r.weight,vals:r.vals,depth:r.depth}});localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
 
 const MATE=1e6,QD=4,EXT_PLIES=6,EXT_NODES=5000,CHK_NODES=100000;
