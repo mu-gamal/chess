@@ -73,16 +73,23 @@ const RULES=[
     fn:(g,ctx)=>{const {P}=analysis(g,ctx),n={w:new Array(64).fill(0),b:new Array(64).fill(0)};
       P.forEach(p=>p.cov.forEach(q=>n[p.color][q]++));
       return P.reduce((s,p)=>{const q=p.r*8+p.f,o=p.color==="w"?"b":"w";return n[o][q]>0&&n[p.color][q]===0?s-sg(p.color)*MAT[p.type]:s},0)}},
+  {id:"mobility",name:"Available squares: knights, bishops, rooks and queens",tier:2,weight:10,on:true,
+    // Squares each piece can go to or capture on (blocked by pieces, not by pins), minus squares held by its own pieces. Mine minus the opponent's.
+    fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);let s=0;
+      for(const p of P){if(p.type==="p"||p.type==="k")continue;let n=0;
+        for(const q of p.cov){const t=B[q>>3][q&7];if(!t||t.color!==p.color)n++}
+        s+=sg(p.color)*n}
+      return s}},
   {id:"trade_ahead",name:"Trade when ahead",tier:2,weight:10,on:true,
     // The side that is ahead prefers fewer pieces on the board.
     fn:g=>{const [L,tot]=leader(g);return L==="w"?-tot:L==="b"?tot:0}},
   {id:"eg_squeeze",name:"Squeeze the enemy king when ahead",tier:2,weight:20,on:true,phase:"end",
     // When ahead, fewer legal king moves for the opponent is better.
     fn:g=>{const [L]=leader(g);if(!L)return 0;const k=movesOf(g,opp(L),{piece:"k"});return L==="w"?-k:k}},
-  {id:"eg_passed",name:"Passed pawns must be pushed",tier:2,weight:100,on:true,phase:"end",
-    fn:(g,ctx)=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p");let v=0;
-      for(const p of pcs(g,col,"p"))if(isPassed(p,col,en))v+=col==="w"?6-p.r:p.r-1;
-      v+=6*ctx.pro[col];s+=(col==="w"?1:-1)*v}return s}},
+  {id:"eg_passed",name:"Passed pawns must be pushed (the closest one first)",tier:2,weight:100,on:true,phase:"end",
+    fn:(g,ctx)=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p");let mx=0,sm=0;
+      for(const p of pcs(g,col,"p"))if(isPassed(p,col,en)){const k=col==="w"?6-p.r:p.r-1;sm+=k;if(k>mx)mx=k}
+      const v=mx+sm/10+6*ctx.pro[col];s+=(col==="w"?1:-1)*v}return s}},
   {id:"order",name:"Tie-break: captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in their default order",tier:"Last",fixed:true},
 ];
 const KEY="cc_eng_rules";
