@@ -38,7 +38,7 @@ const mk=f=>(g,ctx)=>sg(ctx.me)*f(g,ctx.me);
 const RULES=[
   {id:"mate",name:"Checkmate = win",tier:1,fixed:true},
   {id:"draw",name:"Stalemate, repetition, 50-move, insufficient material = draw",tier:1,fixed:true},
-  {id:"ext",name:"Search extension: keep searching checks and single-reply moves, up to 6 extra plies and 5000 positions",tier:"Search",kind:"search",on:true},
+  {id:"ext",name:"Extension: keep searching checks and single replies (6 plies, 5000 positions)",tier:"Search",kind:"search",on:true},
   {id:"material",name:"Material: values of my pieces minus the opponent's (piece values editable)",tier:2,weight:100,on:false,vals:MAT,
     fn:g=>{let s=0;g.board().forEach(row=>row.forEach(p=>{if(p)s+=(p.color==="w"?1:-1)*MAT[p.type]}));return s}},
   {id:"reach",name:"Reach: squares each piece covers from its square on an empty board",tier:2,weight:100,on:true,

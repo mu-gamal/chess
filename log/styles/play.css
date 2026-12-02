@@ -1560,6 +1560,9 @@ header>.themebtn,.syncw {
   text-align: left;
   vertical-align: middle;
 }
+.eng-rules td {
+  vertical-align: top;
+}
 .eng-rules th {
   color: var(--muted);
   font-weight: 600;
@@ -1707,3 +1710,22 @@ header>.themebtn,.syncw {
 .eng-vals { display: flex; gap: 8px; margin-top: 6px; }
 .eng-vals label { display: flex; align-items: center; gap: 4px; color: var(--muted, #999); font-size: 12px; }
 .eng-vals input { width: 56px; padding: 2px 4px; }
+
+.eng-rr { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.eng-rr .eng-row { margin-bottom: 0; }
+.eng-rr { align-items: center; }
+.eng-rr .pl-btn { padding: 6px 18px; margin-left: auto; }
+.eng-m .eng-row .seg#plColor { width: 220px; }
+.eng-m { display: flex; flex-direction: column; gap: 14px; }
+.eng-m .pl-lbl { margin-bottom: 0; }
+.eng-m .eng-row { margin-bottom: 0; }
+.eng-str { display: flex; flex-direction: column; gap: 6px; }
+.eng-str input[type=range] { width: 100%; margin: 0; }
+.eng-m > .pl-btn { width: 100%; }
+.eng-rr { justify-content: space-between; }
+
+.eng-bx { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.eng-bx .x { background: none; border: 0; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.eng-bx .x:hover { color: #c94f4f; }
+.eng-bx .pl-btn { padding: 2px 10px; font-size: 12px; border-radius: 7px; }
+.eng-bx .pl-btn.gy { background: #c94f4f; border-color: #c94f4f; color: #fff; }
