@@ -56,31 +56,23 @@ const RULES=[
       return false}},
   {id:"material",name:"Material: value of each piece type",tier:2,weight:100,on:true,always:true,vals:MAT,
     fn:g=>{let s=0;g.board().forEach(row=>row.forEach(p=>{if(p)s+=(p.color==="w"?1:-1)*MAT[p.type]}));return s}},
-  {id:"pv_cover",name:"Pieces: squares each piece covers now, after blockers",tier:2,weight:100,on:false,
-    fn:(g,ctx)=>analysis(g,ctx).P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.length,0)},
-  {id:"pv_moves",name:"Pieces: legal moves of each piece",tier:2,weight:100,on:false,
-    fn:g=>movesOf(g,"w")-movesOf(g,"b")},
   {id:"pv_attack",name:"Undefended pieces under attack: opponent's value minus mine",tier:2,weight:100,on:false,
     // A piece counts (by its Material value) when an enemy piece covers its square and none of its own side does.
     fn:(g,ctx)=>{const {P}=analysis(g,ctx),n={w:new Array(64).fill(0),b:new Array(64).fill(0)};
       P.forEach(p=>p.cov.forEach(q=>n[p.color][q]++));
       return P.reduce((s,p)=>{const q=p.r*8+p.f,o=p.color==="w"?"b":"w";return n[o][q]>0&&n[p.color][q]===0?s-sg(p.color)*MAT[p.type]:s},0)}},
-  {id:"pv_pawn",name:"Pawns: steps advanced, +1 passed, +1 protected by a pawn",tier:2,weight:100,on:false,
-    fn:g=>{let s=0;for(const col of["w","b"]){const P=pcs(g,col,"p"),en=pcs(g,opp(col),"p"),d=fwd(col);let v=0;
-      for(const p of P){v+=col==="w"?6-p.r:p.r-1;if(isPassed(p,col,en))v++;if(P.some(q=>q.r===p.r-d&&Math.abs(q.c-p.c)===1))v++}
-      s+=(col==="w"?1:-1)*v}return s}},
-  {id:"eg_square",name:"Passed pawns the enemy king cannot catch (square rule)",tier:2,weight:100,on:false,phase:"end",
+  {id:"eg_square",name:"Passed pawns the enemy king cannot catch (square rule), promotions count",tier:2,weight:100,on:false,phase:"end",
     // A passed pawn with a clear path promotes if the enemy king is outside its square: king distance to the promotion square > pawn moves left (+1 when the king is to move).
-    fn:g=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p"),ek=kingSq(g,opp(col));if(!ek)continue;let v=0;
+    fn:(g,ctx)=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p"),ek=kingSq(g,opp(col));if(!ek)continue;let v=0;
       for(const p of pcs(g,col,"p")){if(!isPassed(p,col,en))continue;const goal=col==="w"?0:7,d=Math.abs(goal-p.r),moves=(col==="w"?p.r===6:p.r===1)?d-1:d;
         let clear=true;for(let r=p.r+fwd(col);r!==goal+fwd(col);r+=fwd(col))if(g.get(sqn(r,p.c))){clear=false;break}
         if(!clear)continue;const dist=Math.max(Math.abs(ek[0]-goal),Math.abs(ek[1]-p.c));
         if(dist>moves+(g.turn()===col?0:1))v++}
-      s+=(col==="w"?1:-1)*v}return s}},
-  {id:"eg_passed",name:"Passed pawns must be pushed",tier:2,weight:100,on:false,phase:"end",
-    fn:g=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p");let v=0;
+      v+=ctx.pro[col];s+=(col==="w"?1:-1)*v}return s}},
+  {id:"eg_passed",name:"Passed pawns must be pushed, promotion is the goal",tier:2,weight:100,on:false,phase:"end",
+    fn:(g,ctx)=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p");let v=0;
       for(const p of pcs(g,col,"p"))if(isPassed(p,col,en))v+=col==="w"?6-p.r:p.r-1;
-      s+=(col==="w"?1:-1)*v}return s}},
+      v+=6*ctx.pro[col];s+=(col==="w"?1:-1)*v}return s}},
   {id:"order",name:"Tie-break: captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in their default order",tier:"Last",fixed:true},
 ];
 const KEY="cc_eng_rules";
@@ -103,10 +95,11 @@ const mv=m=>({from:m.from,to:m.to,promotion:m.promotion});
 const chk=g=>g.inCheck?g.inCheck():g.isCheck();
 
 function best(g,depth){
-  let nodes=0;const ctx={me:g.turn(),ph:phaseOf(g)};
+  let nodes=0;const ctx={me:g.turn(),ph:phaseOf(g),pro:{w:0,b:0}};
+  g.history({verbose:true}).forEach(m=>{if(m.promotion)ctx.pro[m.color]++});
   const stat=g=>(g.turn()==="w"?1:-1)*evaluate(g,ctx).s;
   function q(g,a,b,d){nodes++;const sp=stat(g);if(sp>=b)return sp;if(sp>a)a=sp;if(d<=0)return a;
-    for(const m of ord(g.moves({verbose:true}).filter(m=>m.captured||m.promotion))){g.move(mv(m));const v=-q(g,-b,-a,d-1);g.undo();if(v>=b)return v;if(v>a)a=v}
+    for(const m of ord(g.moves({verbose:true}).filter(m=>m.captured||m.promotion))){if(m.promotion)ctx.pro[m.color]++;g.move(mv(m));const v=-q(g,-b,-a,d-1);g.undo();if(m.promotion)ctx.pro[m.color]--;if(v>=b)return v;if(v>a)a=v}
     return a}
   const extOn=RULES.some(r=>r.id==="ext"&&r.on);
   function nm(g,d,a,b,ply,ext){nodes++;
@@ -117,7 +110,7 @@ function best(g,depth){
     const e=extOn&&ext<EXT_PLIES&&nodes<EXT_NODES&&(ms.length===1||chk(g))?1:0;
     if(d+e<=0)return q(g,a,b,QD);
     let bv=-Infinity;
-    for(const m of ord(ms)){g.move(mv(m));const v=-nm(g,d-1+e,-b,-a,ply+1,ext+e);g.undo();if(v>bv)bv=v;if(v>a)a=v;if(a>=b)break}
+    for(const m of ord(ms)){if(m.promotion)ctx.pro[m.color]++;g.move(mv(m));const v=-nm(g,d-1+e,-b,-a,ply+1,ext+e);g.undo();if(m.promotion)ctx.pro[m.color]--;if(v>bv)bv=v;if(v>a)a=v;if(a>=b)break}
     return bv}
   // Forced mate by checks for the side to move in h (it plays only checks, the other side any legal reply).
   // Deeper and deeper up to maxD checks, or until the checks run out; a repeated position counts as a failure; `cap` positions is only a safety stop.
@@ -144,9 +137,9 @@ function best(g,depth){
   const X=RULES.filter(r=>r.kind==="exclude"&&act(r,ctx));
   if(X.length){const keep=root.filter(m=>{g.move(mv(m));const bad=X.some(r=>r.test(g,ctx.me));g.undo();return !bad});if(keep.length){excluded+=root.length-keep.length;root=keep}}
   let bm=null,a=-Infinity;
-  for(const m of root){g.move(mv(m));const v=-nm(g,depth-1,-Infinity,-a,1,0);g.undo();if(!bm||v>a){a=v;bm=m}}
+  for(const m of root){if(m.promotion)ctx.pro[m.color]++;g.move(mv(m));const v=-nm(g,depth-1,-Infinity,-a,1,0);g.undo();if(m.promotion)ctx.pro[m.color]--;if(!bm||v>a){a=v;bm=m}}
   if(!bm)return null;
-  const side=g.turn()==="w"?1:-1;g.move(mv(bm));const ev=evaluate(g,ctx);g.undo();
+  const side=g.turn()==="w"?1:-1;if(bm.promotion)ctx.pro[bm.color]++;g.move(mv(bm));const ev=evaluate(g,ctx);g.undo();if(bm.promotion)ctx.pro[bm.color]--;
   return {move:mv(bm),san:bm.san,score:a,mate:Math.abs(a)>MATE/2,parts:ev.parts.map(p=>({name:p.name,v:p.v*side})),nodes,excluded};
 }
 const reset=()=>{DEF.forEach(d=>{const r=RULES.find(x=>x.id===d.id);if(!r)return;if(d.on!==undefined)r.on=d.on;if(d.weight!==undefined)r.weight=d.weight;if(d.vals)Object.assign(r.vals,d.vals);if(d.depth!==undefined)r.depth=d.depth;r.phase=d.phase});Object.assign(PH,DPH);save()};
