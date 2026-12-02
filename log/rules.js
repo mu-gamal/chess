@@ -47,6 +47,13 @@ const analysis=(g,ctx)=>{if(ctx.an)return ctx.an;const B=g.board(),P=[];
 // fn(g,ctx) returns (ctx.me = the rules engine color) a value from White's point of view; score = value * weight (centipawns).
 const RULES=[
   {id:"matechk",name:"Forced mate by checks",tier:1,fixed:true,depth:10},
+  {id:"nohang",name:"Avoid hanging the moved piece (unless it captures)",tier:1,on:false,kind:"exclude",
+    note:"To improve: allow a calculated sacrifice that wins material or position",
+    // TODO (improvement): also allow a deliberate sacrifice that is calculated to win material or a better position.
+    // True when the piece I just moved can be captured by the opponent with no recapture by me; captures are exempt.
+    test:(g,me)=>{const h=g.history({verbose:true}),m=h[h.length-1];if(!m||m.captured)return false;const t=m.to;
+      for(const c of g.moves({verbose:true})){if(c.to!==t||!c.captured)continue;g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===t&&x.captured);g.undo();if(!back)return true}
+      return false}},
   {id:"material",name:"Material: value of each piece type",tier:2,weight:100,on:true,always:true,vals:MAT,
     fn:g=>{let s=0;g.board().forEach(row=>row.forEach(p=>{if(p)s+=(p.color==="w"?1:-1)*MAT[p.type]}));return s}},
   {id:"pv_cover",name:"Pieces: squares each piece covers now, after blockers",tier:2,weight:100,on:false,
@@ -57,10 +64,6 @@ const RULES=[
     fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);return P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.filter(q=>{const t=B[q>>3][q&7];return t&&t.color!==p.color}).length,0)}},
   {id:"pv_defend",name:"Pieces: own pieces each piece defends",tier:2,weight:100,on:false,
     fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);return P.reduce((n,p)=>n+(p.color==="w"?1:-1)*p.cov.filter(q=>{const t=B[q>>3][q&7];return t&&t.color===p.color}).length,0)}},
-  {id:"pv_safe",name:"Pieces: defenders minus attackers on each piece",tier:2,weight:100,on:false,
-    fn:(g,ctx)=>{const {P}=analysis(g,ctx),n={w:new Array(64).fill(0),b:new Array(64).fill(0)};
-      P.forEach(p=>p.cov.forEach(q=>n[p.color][q]++));
-      return P.reduce((s,p)=>{const q=p.r*8+p.f,o=p.color==="w"?"b":"w";return s+(p.color==="w"?1:-1)*(n[p.color][q]-n[o][q])},0)}},
   {id:"pv_pawn",name:"Pawns: steps advanced, +1 passed, +1 protected by a pawn",tier:2,weight:100,on:false,
     fn:g=>{let s=0;for(const col of["w","b"]){const P=pcs(g,col,"p"),en=pcs(g,opp(col),"p"),d=fwd(col);let v=0;
       for(const p of P){v+=col==="w"?6-p.r:p.r-1;if(isPassed(p,col,en))v++;if(P.some(q=>q.r===p.r-d&&Math.abs(q.c-p.c)===1))v++}
