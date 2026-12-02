@@ -46,8 +46,7 @@ const analysis=(g,ctx)=>{if(ctx.an)return ctx.an;const B=g.board(),P=[];
 // tier 1 = decisive chess laws (always on), tier 2+ = weighted rules summed into the score.
 // fn(g,ctx) returns (ctx.me = the rules engine color) a value from White's point of view; score = value * weight (centipawns).
 const RULES=[
-  {id:"matechk",name:"Forced mate by checks",tier:1,fixed:true,depth:6},
-  {id:"nomate",name:"Avoid moves allowing opponent forced mate by checks",tier:1,fixed:true,depth:6},
+  {id:"matechk",name:"Forced mate by checks",tier:1,fixed:true,depth:10},
   {id:"material",name:"Material: value of each piece type",tier:2,weight:100,on:true,always:true,vals:MAT,
     fn:g=>{let s=0;g.board().forEach(row=>row.forEach(p=>{if(p)s+=(p.color==="w"?1:-1)*MAT[p.type]}));return s}},
   {id:"pv_cover",name:"Pieces: squares each piece covers now, after blockers",tier:2,weight:100,on:false,
@@ -69,14 +68,15 @@ const RULES=[
   {id:"order",name:"Tie-break: captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in their default order",tier:"Last",fixed:true},
 ];
 const KEY="cc_eng_rules";
-RULES.forEach(r=>{r.phase=r.fixed?"all":"mid"});
-const PH={open:10,end:12};
-try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");if(c._ph){if(c._ph.open>=1)PH.open=Math.round(c._ph.open);if(c._ph.end>=2)PH.end=Math.round(c._ph.end)}const pv=c._ph&&c._ph.v===2;RULES.forEach(r=>{if(pv&&!r.fixed&&c[r.id]&&["all","open","mid","end"].includes(c[r.id].phase))r.phase=c[r.id].phase;if((!r.fixed||r.depth!=null)&&c[r.id]){if(r.depth!=null&&isFinite(c[r.id].depth)&&c[r.id].depth>=1)r.depth=Math.round(c[r.id].depth);if(!r.always&&typeof c[r.id].on==="boolean")r.on=c[r.id].on;if(isFinite(c[r.id].weight))r.weight=+c[r.id].weight;if(r.vals&&c[r.id].vals)for(const k of "pnbrq")if(isFinite(c[r.id].vals[k]))r.vals[k]=+c[r.id].vals[k]}})}catch(e){}
-const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed||r.depth!=null)c[r.id]={on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase}});c._ph={open:PH.open,end:PH.end,v:2};localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
+RULES.forEach(r=>{r.phase="all"});
+const PH={end:12};
+const DEF=JSON.parse(JSON.stringify(RULES.map(r=>({id:r.id,on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase})))),DPH={end:PH.end};
+try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");if(c._ph){if(c._ph.end>=2)PH.end=Math.round(c._ph.end)}const pv=c._ph&&c._ph.v===4;RULES.forEach(r=>{if(pv&&!r.fixed&&c[r.id]&&["all","end"].includes(c[r.id].phase))r.phase=c[r.id].phase;if((!r.fixed||r.depth!=null)&&c[r.id]){if(r.depth!=null&&isFinite(c[r.id].depth)&&c[r.id].depth>=1)r.depth=Math.round(c[r.id].depth);if(!r.always&&typeof c[r.id].on==="boolean")r.on=c[r.id].on;if(isFinite(c[r.id].weight))r.weight=+c[r.id].weight;if(r.vals&&c[r.id].vals)for(const k of "pnbrq")if(isFinite(c[r.id].vals[k]))r.vals[k]=+c[r.id].vals[k]}})}catch(e){}
+const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed||r.depth!=null)c[r.id]={on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase}});c._ph={end:PH.end,v:4};localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
 
 const MATE=1e6,QD=4,EXT_PLIES=6,EXT_NODES=5000,CHK_NODES=100000;
-// Phase: endgame when the pieces on the board (kings and pawns included) are at most PH.end, else opening up to move PH.open, else middlegame.
-const phaseOf=g=>{let n=0;for(const row of g.board())for(const p of row)if(p)n++;return n<=PH.end?"end":(+g.fen().split(" ")[5]||1)<=PH.open?"open":"mid"};
+// Phase: endgame when the pieces on the board (kings and pawns included) are at most PH.end, else general only.
+const phaseOf=g=>{let n=0;for(const row of g.board())for(const p of row)if(p)n++;return n<=PH.end?"end":"all"};
 const act=(r,ctx)=>r.on&&(r.phase==="all"||r.phase===ctx.ph);
 const evaluate=(g,ctx)=>{ctx.an=null;let s=0;const parts=[];for(const r of RULES){if(r.fixed||r.kind||!act(r,ctx))continue;const v=r.fn(g,ctx)*r.weight;s+=v;parts.push({name:r.name,v})}
   for(const r of RULES)if(r.kind==="scale"&&act(r,ctx)&&r.test(g)){const v=s*(r.factor-1);s+=v;parts.push({name:r.name,v})}
@@ -105,7 +105,7 @@ function best(g,depth){
     return bv}
   // Forced mate by checks for the side to move in h (it plays only checks, the other side any legal reply).
   // Deeper and deeper up to maxD checks, or until the checks run out; a repeated position counts as a failure; `cap` positions is only a safety stop.
-  const depthOf=id=>{const r=RULES.find(x=>x.id===id);return r&&r.depth>=1?r.depth:6};
+  const depthOf=id=>{const r=RULES.find(x=>x.id===id);return r&&r.depth>=1?r.depth:10};
   const mateChecks=(h,cap,maxD)=>{let cn=0,cut=false;
     const key=x=>x.fen().split(" ").slice(0,4).join(" ");
     const att=(x,d,path)=>{if(++cn>cap||d<=0){cut=true;return null}
@@ -123,10 +123,7 @@ function best(g,depth){
   // Step 1: if I have a forced mate by checks, play its first check at once.
   {const r=mateChecks(g,CHK_NODES,depthOf("matechk"));
     if(r.m)return {move:mv(r.m),san:r.m.san,score:MATE-(2*r.d-1),mate:true,parts:[],nodes:r.cn,excluded:0}}
-  // Step 2: drop my moves that allow the opponent a forced mate by checks (if every move allows it, keep them all).
   let root=ord(g.moves({verbose:true})),excluded=0;
-  {const D2=depthOf("nomate");const safe=root.filter(m=>{g.move(mv(m));const r=mateChecks(g,CHK_NODES,D2);g.undo();return !r.m});
-    if(safe.length&&safe.length<root.length){excluded=root.length-safe.length;root=safe}}
   // Exclusion stage (root only): drop moves an active exclude rule rejects; if all are dropped, keep them all.
   const X=RULES.filter(r=>r.kind==="exclude"&&act(r,ctx));
   if(X.length){const keep=root.filter(m=>{g.move(mv(m));const bad=X.some(r=>r.test(g,ctx.me));g.undo();return !bad});if(keep.length){excluded+=root.length-keep.length;root=keep}}
@@ -136,5 +133,6 @@ function best(g,depth){
   const side=g.turn()==="w"?1:-1;g.move(mv(bm));const ev=evaluate(g,ctx);g.undo();
   return {move:mv(bm),san:bm.san,score:a,mate:Math.abs(a)>MATE/2,parts:ev.parts.map(p=>({name:p.name,v:p.v*side})),nodes,excluded};
 }
-window.RuleEngine={rules:RULES,ph:PH,phaseOf,save,best};
+const reset=()=>{DEF.forEach(d=>{const r=RULES.find(x=>x.id===d.id);if(!r)return;if(d.on!==undefined)r.on=d.on;if(d.weight!==undefined)r.weight=d.weight;if(d.vals)Object.assign(r.vals,d.vals);if(d.depth!==undefined)r.depth=d.depth;r.phase=d.phase});Object.assign(PH,DPH);save()};
+window.RuleEngine={rules:RULES,ph:PH,phaseOf,save,reset,best};
 })();
