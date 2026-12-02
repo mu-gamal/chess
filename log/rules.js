@@ -69,6 +69,11 @@ const RULES=[
     fn:(g,ctx)=>{const {P}=analysis(g,ctx),n={w:new Array(64).fill(0),b:new Array(64).fill(0)};
       P.forEach(p=>p.cov.forEach(q=>n[p.color][q]++));
       return P.reduce((s,p)=>{const q=p.r*8+p.f,o=p.color==="w"?"b":"w";return n[o][q]>0&&n[p.color][q]===0?s-sg(p.color)*MAT[p.type]:s},0)}},
+  {id:"trade_ahead",name:"Trade when ahead",tier:2,weight:10,on:false,
+    // Ahead = not behind in pawns or in pieces (knights, bishops, rooks, queens) and ahead in at least one. The side that is ahead prefers fewer pieces on the board.
+    fn:g=>{const n={w:{p:0,o:0},b:{p:0,o:0}};g.board().forEach(row=>row.forEach(p=>{if(p&&p.type!=="k")n[p.color][p.type==="p"?"p":"o"]++}));
+      const ahead=(c,o)=>n[c].p>=n[o].p&&n[c].o>=n[o].o&&(n[c].p>n[o].p||n[c].o>n[o].o),tot=n.w.p+n.w.o+n.b.p+n.b.o;
+      return ahead("w","b")?-tot:ahead("b","w")?tot:0}},
   {id:"eg_passed",name:"Passed pawns must be pushed",tier:2,weight:100,on:false,phase:"end",
     fn:(g,ctx)=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p");let v=0;
       for(const p of pcs(g,col,"p"))if(isPassed(p,col,en))v+=col==="w"?6-p.r:p.r-1;
