@@ -1729,3 +1729,4 @@ header>.themebtn,.syncw {
 .eng-bx .x:hover { color: #c94f4f; }
 .eng-bx .pl-btn { padding: 2px 10px; font-size: 12px; border-radius: 7px; }
 .eng-bx .pl-btn.gy { background: #c94f4f; border-color: #c94f4f; color: #fff; }
+.eng-dl { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
