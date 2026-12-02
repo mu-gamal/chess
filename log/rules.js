@@ -53,22 +53,18 @@ const RULES=[
   {id:"matechk",name:"Forced mate by checks",tier:1,fixed:true,depth:10},
   {id:"promote",name:"Promote when the new piece is safe",tier:1,on:true,kind:"step",
     note:"Under-promotion (rook, bishop, knight) only when a queen would cause a stalemate"},
-  {id:"nohang",name:"Avoid hanging the moved piece (unless it captures)",tier:1,on:true,kind:"exclude",
+  {id:"nohang",name:"Avoid hanging pieces (the moved one or any other of mine)",tier:1,on:true,kind:"exclude",
     note:"To improve: allow a calculated sacrifice that wins material or position",
     // TODO (improvement): also allow a deliberate sacrifice that is calculated to win material or a better position.
-    // True when the piece I just moved can be captured by the opponent with no recapture by me; captures are exempt.
-    test:(g,me)=>{const h=g.history({verbose:true}),m=h[h.length-1];if(!m||m.captured)return false;const t=m.to;
-      for(const c of g.moves({verbose:true})){if(c.to!==t||!c.captured)continue;g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===t&&x.captured);g.undo();if(!back)return true}
-      return false}},
-  {id:"nohang2",name:"Avoid leaving my other pieces hanging",tier:1,on:true,kind:"exclude",
-    note:"To improve: allow a calculated sacrifice that wins material or position",
-    // True when, after my move, the opponent can capture one of my other pieces (not the moved one) and I cannot recapture on that square.
-    test:(g,me)=>{const h=g.history({verbose:true}),m=h[h.length-1],to=m&&m.to;
-      for(const c of g.moves({verbose:true})){if(!c.captured||c.to===to)continue;g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===c.to&&x.captured);g.undo();if(!back)return true}
+    // True when, after my move, the opponent can capture one of my pieces and I cannot recapture on that square.
+    // The moved piece is exempt when the move was a capture.
+    test:(g,me)=>{const h=g.history({verbose:true}),m=h[h.length-1];
+      for(const c of g.moves({verbose:true})){if(!c.captured)continue;if(m&&m.captured&&c.to===m.to)continue;
+        g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===c.to&&x.captured);g.undo();if(!back)return true}
       return false}},
   {id:"material",name:"Material: value of each piece type",tier:2,weight:100,on:true,always:true,vals:MAT,
     fn:g=>{let s=0;g.board().forEach(row=>row.forEach(p=>{if(p)s+=(p.color==="w"?1:-1)*MAT[p.type]}));return s}},
-  {id:"pv_attack",name:"Undefended pieces under attack: opponent's value minus mine",tier:2,weight:20,on:true,
+  {id:"pv_attack",name:"Target the opponent's unprotected pieces, protect mine",tier:2,weight:20,on:true,
     // A piece counts (by its Material value) when an enemy piece covers its square and none of its own side does.
     fn:(g,ctx)=>{const {P}=analysis(g,ctx),n={w:new Array(64).fill(0),b:new Array(64).fill(0)};
       P.forEach(p=>p.cov.forEach(q=>n[p.color][q]++));
@@ -80,9 +76,6 @@ const RULES=[
         for(const q of p.cov){const t=B[q>>3][q&7];if(!t||t.color!==p.color)n++}
         s+=sg(p.color)*n}
       return s}},
-  {id:"trade_ahead",name:"Trade when ahead",tier:2,weight:10,on:true,
-    // The side that is ahead prefers fewer pieces on the board.
-    fn:g=>{const [L,tot]=leader(g);return L==="w"?-tot:L==="b"?tot:0}},
   {id:"eg_squeeze",name:"Squeeze the enemy king when ahead",tier:2,weight:20,on:true,phase:"end",
     // When ahead, fewer legal king moves for the opponent is better.
     fn:g=>{const [L]=leader(g);if(!L)return 0;const k=movesOf(g,opp(L),{piece:"k"});return L==="w"?-k:k}},
