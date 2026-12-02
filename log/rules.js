@@ -47,6 +47,8 @@ const analysis=(g,ctx)=>{if(ctx.an)return ctx.an;const B=g.board(),P=[];
 // fn(g,ctx) returns (ctx.me = the rules engine color) a value from White's point of view; score = value * weight (centipawns).
 const RULES=[
   {id:"matechk",name:"Forced mate by checks",tier:1,fixed:true,depth:10},
+  {id:"promote",name:"Promote when the new piece is safe",tier:1,on:false,kind:"step",
+    note:"Under-promotion (rook, bishop, knight) only when a queen would cause a stalemate"},
   {id:"nohang",name:"Avoid hanging the moved piece (unless it captures)",tier:1,on:false,kind:"exclude",
     note:"To improve: allow a calculated sacrifice that wins material or position",
     // TODO (improvement): also allow a deliberate sacrifice that is calculated to win material or a better position.
@@ -67,15 +69,7 @@ const RULES=[
     fn:(g,ctx)=>{const {P}=analysis(g,ctx),n={w:new Array(64).fill(0),b:new Array(64).fill(0)};
       P.forEach(p=>p.cov.forEach(q=>n[p.color][q]++));
       return P.reduce((s,p)=>{const q=p.r*8+p.f,o=p.color==="w"?"b":"w";return n[o][q]>0&&n[p.color][q]===0?s-sg(p.color)*MAT[p.type]:s},0)}},
-  {id:"eg_square",name:"Passed pawns the enemy king cannot catch (square rule), promotions count",tier:2,weight:100,on:false,phase:"end",
-    // A passed pawn with a clear path promotes if the enemy king is outside its square: king distance to the promotion square > pawn moves left (+1 when the king is to move).
-    fn:(g,ctx)=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p"),ek=kingSq(g,opp(col));if(!ek)continue;let v=0;
-      for(const p of pcs(g,col,"p")){if(!isPassed(p,col,en))continue;const goal=col==="w"?0:7,d=Math.abs(goal-p.r),moves=(col==="w"?p.r===6:p.r===1)?d-1:d;
-        let clear=true;for(let r=p.r+fwd(col);r!==goal+fwd(col);r+=fwd(col))if(g.get(sqn(r,p.c))){clear=false;break}
-        if(!clear)continue;const dist=Math.max(Math.abs(ek[0]-goal),Math.abs(ek[1]-p.c));
-        if(dist>moves+(g.turn()===col?0:1))v++}
-      v+=ctx.pro[col];s+=(col==="w"?1:-1)*v}return s}},
-  {id:"eg_passed",name:"Passed pawns must be pushed, promotion is the goal",tier:2,weight:100,on:false,phase:"end",
+  {id:"eg_passed",name:"Passed pawns must be pushed",tier:2,weight:100,on:false,phase:"end",
     fn:(g,ctx)=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p");let v=0;
       for(const p of pcs(g,col,"p"))if(isPassed(p,col,en))v+=col==="w"?6-p.r:p.r-1;
       v+=6*ctx.pro[col];s+=(col==="w"?1:-1)*v}return s}},
@@ -139,6 +133,12 @@ function best(g,depth){
   {const r=mateChecks(g,CHK_NODES,depthOf("matechk"));
     if(r.m)return {move:mv(r.m),san:r.m.san,score:MATE-(2*r.d-1),mate:true,parts:[],nodes:r.cn,excluded:0}}
   let root=ord(g.moves({verbose:true})),excluded=0;
+  // Promote when the new piece is safe: play a promotion at once if the promoted piece cannot be captured for free and the game does not end in a draw (queen first, then rook, bishop, knight).
+  if(RULES.some(r=>r.id==="promote"&&act(r,ctx))){
+    const VP={q:4,r:3,b:2,n:1},ps=g.moves({verbose:true}).filter(m=>m.promotion).sort((a,b)=>(VP[b.promotion]-VP[a.promotion])||((V[b.captured]||0)-(V[a.captured]||0)));
+    for(const m of ps){g.move(mv(m));let ok=g.isCheckmate();
+      if(!ok&&!g.isDraw()){ok=true;for(const c of g.moves({verbose:true})){if(c.to!==m.to||!c.captured)continue;g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===m.to&&x.captured);g.undo();if(!back){ok=false;break}}}
+      g.undo();if(ok)return {move:mv(m),san:m.san,score:0,mate:false,parts:[],nodes:0,excluded:0}}}
   // Exclusion stage (root only): drop moves an active exclude rule rejects; if all are dropped, keep them all.
   const X=RULES.filter(r=>r.kind==="exclude"&&act(r,ctx));
   if(X.length){const keep=root.filter(m=>{g.move(mv(m));const bad=X.some(r=>r.test(g,ctx.me));g.undo();return !bad});if(keep.length){excluded+=root.length-keep.length;root=keep}}

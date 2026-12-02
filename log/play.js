@@ -700,7 +700,7 @@ function runPar(M,N){
       sf.send("ucinewgame");
       while(M.on&&!g.isGameOver()&&g.history().length<1000){
         if(g.turn()===user){const t0=performance.now(),r=await askRules(g.history());thk+=performance.now()-t0;if(!M.on)return;const mv=r&&r.move||(g.moves({verbose:true})[0]);g.move({from:mv.from,to:mv.to,promotion:mv.promotion});pub()}
-        else{[...opts,"position fen "+g.fen(),go].forEach(c=>sf.send(c));const l=await sf.wait(x=>x.startsWith("bestmove"));if(!M.on)return;const u=l.split(" ")[1];if(!u||u==="(none)")break;g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});pub()}}
+        else{await new Promise(r=>setTimeout(r,Math.random()*30));if(!M.on)return;[...opts,"position fen "+g.fen(),go].forEach(c=>sf.send(c));const l=await sf.wait(x=>x.startsWith("bestmove"));if(!M.on)return;const u=l.split(" ")[1];if(!u||u==="(none)")break;g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});pub()}}
       if(!M.on)return;delete M.live[k];
       let res="1/2-1/2",msg="Draw by 50-move rule";
       if(g.isCheckmate()){const youWin=g.turn()!==user;res=(youWin?user==="w":user!=="w")?"1-0":"0-1";msg=youWin?"Checkmate, you win":"Checkmate, engine wins"}
