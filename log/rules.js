@@ -17,8 +17,25 @@ const movesOf=(g,c,o)=>{if(g.turn()===c)return cnt(g,o);
   try{g.move(null);const n=cnt(g,o);g.undo();return n}catch(e){}
   const f=g.fen().split(" ");f[1]=c;f[3]="-";try{return cnt(new window.ChessLib.Chess(f.join(" ")),o)}catch(e){return 0}};
 const FV={p:1,n:3,b:3,r:5,q:9,k:0};
-// Opponent's captures (side to move) that win a piece with no recapture on that square.
-const hangs=g=>{const o=[];for(const c of g.moves({verbose:true})){if(!c.captured)continue;g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===c.to&&x.captured);g.undo();if(!back)o.push(c)}return o};
+// Opponent's captures (side to move) that win material: net = value of my piece taken, minus the value of his capturing piece when I can recapture (0 if I cannot). Only net > 0.
+const hangs=g=>{const o=[];for(const c of g.moves({verbose:true})){if(!c.captured)continue;g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===c.to&&x.captured);g.undo();const net=FV[c.captured]-(back?FV[c.piece]:0);if(net>0){c.net=net;o.push(c)}}return o};
+// Fork damage after my move (opponent to move): the most material one enemy move can win by a fork = one enemy piece attacking
+// two or more of my pieces (or giving check and attacking one), each target unprotected or worth more than the attacker,
+// where I cannot take the forking piece with profit. Attacks follow piece geometry (pins are ignored).
+const forkLoss=g=>{const mine=g.turn()==="w"?"b":"w";let worst=0;
+  for(const m of g.moves({verbose:true})){g.move(mv(m));
+    const B=g.board(),fr=8-(+m.to[1]),ff=m.to.charCodeAt(0)-97,ft=m.promotion||m.piece,fv=FV[ft],fs=fr*8+ff;
+    const cov=covers(B,fr,ff,{color:m.color,type:ft}),def=new Array(64).fill(0),atk=new Array(64).fill(99),chk=g.inCheck();
+    let any=false;for(const q of cov){const t=B[q>>3][q&7];if(t&&t.color===mine&&t.type!=="k"){any=true;break}}
+    if(any||chk){
+      for(let r=0;r<8;r++)for(let f=0;f<8;f++){const t=B[r][f];if(t&&t.color===mine)for(const q of covers(B,r,f,t)){def[q]++;if(FV[t.type]<atk[q])atk[q]=FV[t.type]}}
+      const tg=[];for(const q of cov){const t=B[q>>3][q&7];if(t&&t.color===mine&&t.type!=="k"&&(def[q]===0||FV[t.type]>fv))tg.push(FV[t.type])}
+      if(tg.length>=2||(chk&&tg.length>=1)){
+        let safe=true;if(def[fs]>0){let od=0;for(let r=0;r<8&&!od;r++)for(let f=0;f<8;f++){const t=B[r][f];if(t&&t.color===m.color&&!(r===fr&&f===ff)&&covers(B,r,f,t).includes(fs)){od=1;break}}
+          if(!od||atk[fs]<fv)safe=false}
+        if(safe){const mx=Math.max(...tg),sm=tg.reduce((a,b)=>a+b,0),loss=chk?mx:sm-mx;if(loss>worst)worst=loss}}}
+    g.undo()}
+  return worst};
 const MAT={p:1,n:3,b:3,r:5,q:9,k:0};
 const opp=c=>c==="w"?"b":"w",sg=c=>c==="w"?1:-1;
 // Endgame: the opponent has 5 or fewer pieces and pawns besides the king.
@@ -59,13 +76,17 @@ const RULES=[
   {id:"nohang",name:"Avoid hanging pieces (the moved one or any other of mine)",tier:1,on:true,kind:"exclude",
     note:"To improve: allow a calculated sacrifice that wins material or position",
     // TODO (improvement): also allow a deliberate quiet sacrifice that is calculated to win material or a better position.
-    // True when MY MOVE leaves a piece capturable by the opponent with no recapture on that square, and the piece lost is worth
-    // MORE than what my move just captured (standard values 1/3/3/5/9). A piece that was already hanging before my move
-    // (same square, did not move) is not counted: the move did not cause it.
-    pre:g=>{try{g.move(null)}catch(e){return new Set()}const o=new Set(hangs(g).map(c=>c.to));g.undo();return o},
-    test:(g,me,pre)=>{const h=g.history({verbose:true}),m=h[h.length-1],gain=m&&m.captured?FV[m.captured]:0;
-      for(const c of hangs(g)){if(FV[c.captured]<=gain)continue;if(pre&&pre.has(c.to)&&(!m||m.to!==c.to))continue;return true}
-      return false}},
+    // True when, after my move, the opponent can win material by a capture: a piece of mine with no recapture, or a piece
+    // taken by a cheaper enemy piece even if I recapture (loss = my piece's value minus his capturing piece's value),
+    // and that loss is MORE than what my move just captured. Standard values 1/3/3/5/9.
+    // Returns the damage (0 = fine). When every move does some damage, only the moves with the least damage are kept.
+    test:(g,me)=>{const h=g.history({verbose:true}),m=h[h.length-1],gain=m&&m.captured?FV[m.captured]:0;let d=0;
+      for(const c of hangs(g))if(c.net-gain>d)d=c.net-gain;
+      return d}},
+  {id:"nofork",name:"Avoid forks (one enemy move attacking two of my pieces)",tier:1,on:true,kind:"exclude",
+    note:"A fork: one enemy piece attacks two or more of my pieces, each unprotected or worth more than the attacker, and I cannot take it with profit",
+    // Returns the damage (0 = fine), minus what my move just captured. When every move does damage, the least damaging are kept.
+    test:g=>{const h=g.history({verbose:true}),m=h[h.length-1],gain=m&&m.captured?FV[m.captured]:0;return Math.max(0,forkLoss(g)-gain)}},
   {id:"material",name:"Material: value of each piece type",tier:2,weight:100,on:true,always:true,vals:MAT,
     fn:g=>{let s=0;g.board().forEach(row=>row.forEach(p=>{if(p)s+=(p.color==="w"?1:-1)*MAT[p.type]}));return s}},
   {id:"pv_attack",name:"Target the opponent's unprotected pieces, protect mine",tier:2,weight:20,on:true,
@@ -87,7 +108,7 @@ const RULES=[
     fn:(g,ctx)=>{let s=0;for(const col of["w","b"]){const en=pcs(g,opp(col),"p");let mx=0,sm=0;
       for(const p of pcs(g,col,"p"))if(isPassed(p,col,en)){const k=col==="w"?6-p.r:p.r-1;sm+=k;if(k>mx)mx=k}
       const v=mx+sm/10+6*ctx.pro[col];s+=(col==="w"?1:-1)*v}return s}},
-  {id:"order",name:"Tie-break: captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in their default order",tier:"Last",fixed:true},
+  {id:"order",name:"Tie-break",info:"Captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in the order chess.js generates them (scanning the board from a8 to h1)",tier:"Last",fixed:true},
 ];
 const KEY="cc_eng_rules";
 RULES.forEach(r=>{r.phase=r.phase||"all"});
@@ -153,9 +174,9 @@ function best(g,depth){
     for(const m of ps){g.move(mv(m));let ok=g.isCheckmate();
       if(!ok&&!g.isDraw()){ok=true;for(const c of g.moves({verbose:true})){if(c.to!==m.to||!c.captured)continue;g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===m.to&&x.captured);g.undo();if(!back){ok=false;break}}}
       g.undo();if(ok)return {move:mv(m),san:m.san,score:0,mate:false,parts:[],nodes:0,excluded:0}}}
-  // Exclusion stage (root only): drop moves an active exclude rule rejects; if all are dropped, keep them all.
+  // Exclusion stage (root only): drop moves an active exclude rule rejects; if every move is rejected, keep the ones with the least damage.
   const X=RULES.filter(r=>r.kind==="exclude"&&act(r,ctx));
-  if(X.length){const pres=X.map(r=>r.pre?r.pre(g,ctx.me):null);const keep=root.filter(m=>{g.move(mv(m));const bad=X.some((r,i)=>r.test(g,ctx.me,pres[i]));g.undo();return !bad});if(keep.length){excluded+=root.length-keep.length;root=keep}}
+  if(X.length){const pres=X.map(r=>r.pre?r.pre(g,ctx.me):null);const loss=root.map(m=>{g.move(mv(m));let v=0;X.forEach((r,i)=>{v=Math.max(v,+r.test(g,ctx.me,pres[i])||0)});g.undo();return v});const mn=Math.min(...loss),keep=root.filter((m,i)=>loss[i]===mn);excluded+=root.length-keep.length;root=keep}
   let bm=null,a=-Infinity;
   for(const m of root){if(m.promotion)ctx.pro[m.color]++;g.move(mv(m));const v=-nm(g,depth-1,-Infinity,-a,1,0);g.undo();if(m.promotion)ctx.pro[m.color]--;if(!bm||v>a){a=v;bm=m}}
   if(!bm)return null;
