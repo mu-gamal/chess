@@ -61,6 +61,27 @@ const RULES=[
         s+=sg(p.color)*n}
       return s}},
   {id:"search",name:"Search: how many half-moves ahead to look",info:"Each half-move is one move by one side. Even depths end on the opponent's reply and are more accurate; odd depths end on my own move and are optimistic. Cost grows several times per extra half-move.",tier:"Search",fixed:true,depth:3},
+  {id:"fork",name:"Fork: one move attacks two pieces and wins material (both sides)",tier:2,weight:100,on:false,
+    // For every piece and every square it can go to (piece geometry, pins ignored): the enemy pieces it would attack from there.
+    // A target counts when it is unprotected (gain = its value) or worth more than the attacker (gain = the difference); the king counts as a check.
+    // The landing square must be safe: not attacked, or attacked only by pieces not cheaper than the attacker while I defend it.
+    // Gain = the second best target (the opponent saves the best one), or the best target when it is a check. Side to move counts in full, the other side half (a threat only).
+    fn:(g,ctx)=>{const {B,P}=analysis(g,ctx),A={w:new Array(64).fill(0),b:new Array(64).fill(0)},M={w:new Array(64).fill(99),b:new Array(64).fill(99)};
+      for(const p of P)for(const q of p.cov){A[p.color][q]++;if(FV[p.type]<M[p.color][q])M[p.color][q]=FV[p.type]}
+      const best={w:0,b:0};
+      for(const p of P){const c=p.color,e=opp(c),v=FV[p.type],D=[];
+        if(p.type==="p"){const d=fwd(c),r1=p.r+d;
+          if(r1>=0&&r1<8&&!B[r1][p.f]){D.push(r1*8+p.f);const r2=p.r+2*d;if(p.r===(c==="w"?6:1)&&!B[r2][p.f])D.push(r2*8+p.f)}
+          for(const q of p.cov){const t=B[q>>3][q&7];if(t&&t.color===e&&t.type!=="k")D.push(q)}}
+        else for(const q of p.cov){const t=B[q>>3][q&7];if(t&&(t.color===c||t.type==="k"))continue;if(p.type==="k"&&A[e][q])continue;D.push(q)}
+        for(const d of D){const dr=d>>3,df=d&7;
+          if(p.type!=="k"&&A[e][d]){const own=A[c][d]-(p.type!=="p"&&p.cov.includes(d)?1:0);if(M[e][d]<v||own<=0)continue}
+          const o=B[p.r][p.f],keep=B[dr][df];B[p.r][p.f]=null;B[dr][df]=o;const cov=covers(B,dr,df,p);B[dr][df]=keep;B[p.r][p.f]=o;
+          let chk=false;const gs=[];
+          for(const q of cov){if(q===d)continue;const t=B[q>>3][q&7];if(!t||t.color!==e)continue;if(t.type==="k"){chk=true;continue}
+            const gn=A[e][q]===0?FV[t.type]:FV[t.type]-v;if(gn>0)gs.push(gn)}
+          gs.sort((x,y)=>y-x);const gn=chk?(gs[0]||0):(gs[1]||0);if(gn>best[c])best[c]=gn}}
+      const s=g.turn();return sg(s)*best[s]+sg(opp(s))*best[opp(s)]/2}},
   {id:"eg_squeeze",name:"Squeeze the enemy king when ahead",tier:2,weight:20,on:false,phase:"end",
     // When ahead, fewer legal king moves for the opponent is better.
     fn:g=>{const [L]=leader(g);if(!L)return 0;const k=movesOf(g,opp(L),{piece:"k"});return L==="w"?-k:k}},
