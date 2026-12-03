@@ -86,6 +86,16 @@ const RULES=[
             const gn=A[e][q]===0?FV[t.type]:FV[t.type]-v;if(gn>0)gs.push(gn)}
           gs.sort((x,y)=>y-x);const gn=chk?(gs[0]||0):(gs[1]||0);if(gn>best[c])best[c]=gn}}
       const s=g.turn();return sg(s)*best[s]+sg(opp(s))*best[opp(s)]/2}},
+  {id:"king_safety",name:"King safety: pieces aiming at each king, minus its defenders",tier:2,weight:30,on:false,
+    // King zone = the king square and the 8 squares around it. Attackers = enemy knights, bishops, rooks and queens covering a zone square;
+    // defenders = my knights, bishops, rooks and queens covering a zone square. Danger = attackers minus defenders (never below 0).
+    fn:(g,ctx)=>{const {B,P}=analysis(g,ctx),Z={w:new Set(),b:new Set()};
+      for(const p of P)if(p.type==="k")for(let dr=-1;dr<=1;dr++)for(let df=-1;df<=1;df++){const r=p.r+dr,f=p.f+df;if(r>=0&&r<8&&f>=0&&f<8)Z[p.color].add(r*8+f)}
+      const n={w:{a:0,d:0},b:{a:0,d:0}};
+      for(const p of P){if(p.type==="p"||p.type==="k")continue;const e=opp(p.color);
+        if(p.cov.some(q=>Z[e].has(q)))n[e].a++;
+        if(p.cov.some(q=>Z[p.color].has(q)))n[p.color].d++}
+      const dg=c=>Math.max(0,n[c].a-n[c].d);return dg("b")-dg("w")}},
   {id:"eg_squeeze",name:"Squeeze the enemy king when ahead",tier:2,weight:20,on:false,phase:"end",
     // When ahead, fewer legal king moves for the opponent is better.
     fn:g=>{const [L]=leader(g);if(!L)return 0;const k=movesOf(g,opp(L),{piece:"k"});return L==="w"?-k:k}},
