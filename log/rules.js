@@ -94,7 +94,7 @@ const RULES=[
     fn:(g,ctx)=>{const {P}=analysis(g,ctx),n={w:new Array(64).fill(0),b:new Array(64).fill(0)};
       P.forEach(p=>p.cov.forEach(q=>n[p.color][q]++));
       return P.reduce((s,p)=>{const q=p.r*8+p.f,o=p.color==="w"?"b":"w";return n[o][q]>0&&n[p.color][q]===0?s-sg(p.color)*MAT[p.type]:s},0)}},
-  {id:"mobility",name:"Available squares: knights, bishops, rooks and queens",tier:2,weight:10,on:false,
+  {id:"mobility",name:"Piece activity: knights, bishops, rooks and queens",tier:2,weight:10,on:false,
     // Squares each piece can go to or capture on (blocked by pieces, not by pins), minus squares held by its own pieces. Mine minus the opponent's.
     fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);let s=0;
       for(const p of P){if(p.type==="p"||p.type==="k")continue;let n=0;
