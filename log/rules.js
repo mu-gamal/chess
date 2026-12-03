@@ -130,7 +130,9 @@ const ord=ms=>ms.sort((a,b)=>pri(b)-pri(a));
 const mv=m=>({from:m.from,to:m.to,promotion:m.promotion});
 const chk=g=>g.inCheck?g.inCheck():g.isCheck();
 
-function best(g,depth){
+function best(g0,depth){
+  // The search runs on the fast board (same rules and move order as chess.js); SAN comes from the real game.
+  const g=self.FastBoard?self.FastBoard.from(g0):g0,sanOf=m=>{const x=g0.moves({verbose:true}).find(y=>y.from===m.from&&y.to===m.to&&(y.promotion||"")===(m.promotion||""));return x?x.san:m.san};
   PROF={};const T0=performance.now(),done=(o,stage)=>{o.stage=stage;PROF.total=performance.now()-T0;o.times=PROF;PROF=null;return o};
   let nodes=0;const ctx={me:g.turn(),ph:phaseOf(g),pro:{w:0,b:0}};
   g.history({verbose:true}).forEach(m=>{if(m.promotion)ctx.pro[m.color]++});
@@ -155,7 +157,7 @@ function best(g,depth){
     const VP={q:4,r:3,b:2,n:1},ps=g.moves({verbose:true}).filter(m=>m.promotion).sort((a,b)=>(VP[b.promotion]-VP[a.promotion])||((V[b.captured]||0)-(V[a.captured]||0)));
     for(const m of ps){g.move(mv(m));let ok=g.isCheckmate();
       if(!ok&&!g.isDraw()){ok=true;for(const c of g.moves({verbose:true})){if(c.to!==m.to||!c.captured)continue;g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===m.to&&x.captured);g.undo();if(!back){ok=false;break}}}
-      g.undo();if(ok){PROF.promote=performance.now()-tp;return done({move:mv(m),san:m.san,score:0,mate:false,parts:[],nodes:0,excluded:0},"promote")}}PROF.promote=performance.now()-tp}
+      g.undo();if(ok){PROF.promote=performance.now()-tp;return done({move:mv(m),san:sanOf(m),score:0,mate:false,parts:[],nodes:0,excluded:0},"promote")}}PROF.promote=performance.now()-tp}
   // Exclusion stage (root only): drop moves an active exclude rule rejects; if every move is rejected, keep the ones with the least damage.
   const X=RULES.filter(r=>r.kind==="exclude"&&act(r,ctx));
   if(X.length){const pres=X.map(r=>r.pre?r.pre(g,ctx.me):null);const loss=root.map(m=>{g.move(mv(m));let v=0;X.forEach((r,i)=>{const t0=performance.now();v=Math.max(v,+r.test(g,ctx.me,pres[i])||0);PROF[r.id]=(PROF[r.id]||0)+performance.now()-t0});g.undo();return v});const mn=Math.min(...loss),keep=root.filter((m,i)=>loss[i]===mn);excluded+=root.length-keep.length;root=keep}
@@ -163,7 +165,7 @@ function best(g,depth){
   for(const m of root){if(m.promotion)ctx.pro[m.color]++;g.move(mv(m));const v=-nm(g,depth-1,-Infinity,-a,1,0);g.undo();if(m.promotion)ctx.pro[m.color]--;if(!bm||v>a){a=v;bm=m}}
   if(!bm){PROF=null;return null}
   const side=g.turn()==="w"?1:-1;if(bm.promotion)ctx.pro[bm.color]++;g.move(mv(bm));const ev=evaluate(g,ctx);g.undo();if(bm.promotion)ctx.pro[bm.color]--;
-  return done({move:mv(bm),san:bm.san,score:a,mate:Math.abs(a)>MATE/2,parts:ev.parts.map(p=>({name:p.name,id:p.id,v:p.v*side})),nodes,excluded},"eval");
+  return done({move:mv(bm),san:sanOf(bm),score:a,mate:Math.abs(a)>MATE/2,parts:ev.parts.map(p=>({name:p.name,id:p.id,v:p.v*side})),nodes,excluded},"eval");
 }
 const reset=()=>{DEF.forEach(d=>{const r=RULES.find(x=>x.id===d.id);if(!r)return;if(d.on!==undefined)r.on=d.on;if(d.weight!==undefined)r.weight=d.weight;if(d.vals)Object.assign(r.vals,d.vals);if(d.depth!==undefined)r.depth=d.depth;r.phase=d.phase});Object.assign(PH,DPH);save()};
 window.RuleEngine={rules:RULES,ph:PH,phaseOf,save,reset,best};
