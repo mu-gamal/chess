@@ -96,6 +96,16 @@ const RULES=[
         if(p.cov.some(q=>Z[e].has(q)))n[e].a++;
         if(p.cov.some(q=>Z[p.color].has(q)))n[p.color].d++}
       const dg=c=>Math.max(0,n[c].a-n[c].d);return dg("b")-dg("w")}},
+  {id:"king_stay",name:"King: stays put and behind its own pawn while the enemy queen is on",tier:2,weight:10,on:false,
+    // Per side, only while the enemy queen is on the board: +2 when one of my pawns stands in front of my king on its file,
+    // -1 for every king move in the game (castling and moves out of check are free). So the king moves only to reach a closed file.
+    fn:(g,ctx)=>{const {B}=analysis(g,ctx),Q={w:false,b:false},K={};
+      for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=B[r][f];if(!p)continue;if(p.type==="q")Q[p.color]=true;if(p.type==="k")K[p.color]=[r,f]}
+      const mv={w:0,b:0};for(const m of g.history())if(m.piece==="k"&&!m.ck&&Math.abs(m.from.charCodeAt(0)-m.to.charCodeAt(0))!==2)mv[m.color]++;
+      const side=c=>{if(!Q[opp(c)]||!K[c])return 0;const [r,f]=K[c],d=fwd(c);let cov=0;
+        for(let x=r+d;x>=0&&x<8;x+=d){const p=B[x][f];if(p&&p.type==="p"&&p.color===c){cov=1;break}}
+        return 2*cov-mv[c]};
+      return side("w")-side("b")}},
   {id:"eg_squeeze",name:"Squeeze the enemy king when ahead",tier:2,weight:20,on:false,phase:"end",
     // When ahead, fewer legal king moves for the opponent is better.
     fn:g=>{const [L]=leader(g);if(!L)return 0;const k=movesOf(g,opp(L),{piece:"k"});return L==="w"?-k:k}},
