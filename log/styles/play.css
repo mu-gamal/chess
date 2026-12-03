@@ -1753,3 +1753,6 @@ header>.themebtn,.syncw {
 #plRCnt .rc b { color: #e8e6df; font-size: 13px; }
 #plRCnt .rc.on { background: #2f3a2a; color: #9fc27a; }
 #plRCnt .rc.on b { color: #b9e08c; }
+#plGCnt { display: inline-flex; gap: 6px; margin-left: 10px; vertical-align: middle; }
+#plGCnt .rc { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 9px; border-radius: 999px; background: #2a2a28; color: #9a9a96; font-size: 12px; font-weight: 400; }
+#plGCnt .rc b { color: #e8e6df; font-size: 13px; }

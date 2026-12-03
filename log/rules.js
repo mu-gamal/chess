@@ -16,6 +16,9 @@ const cnt=(g,o)=>g._moves?g._moves(o).length:g.moves(o).length;
 const movesOf=(g,c,o)=>{if(g.turn()===c)return cnt(g,o);
   try{g.move(null);const n=cnt(g,o);g.undo();return n}catch(e){}
   const f=g.fen().split(" ");f[1]=c;f[3]="-";try{return cnt(new window.ChessLib.Chess(f.join(" ")),o)}catch(e){return 0}};
+const FV={p:1,n:3,b:3,r:5,q:9,k:0};
+// Opponent's captures (side to move) that win a piece with no recapture on that square.
+const hangs=g=>{const o=[];for(const c of g.moves({verbose:true})){if(!c.captured)continue;g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===c.to&&x.captured);g.undo();if(!back)o.push(c)}return o};
 const MAT={p:1,n:3,b:3,r:5,q:9,k:0};
 const opp=c=>c==="w"?"b":"w",sg=c=>c==="w"?1:-1;
 // Endgame: the opponent has 5 or fewer pieces and pawns besides the king.
@@ -55,12 +58,13 @@ const RULES=[
     note:"Under-promotion (rook, bishop, knight) only when a queen would cause a stalemate"},
   {id:"nohang",name:"Avoid hanging pieces (the moved one or any other of mine)",tier:1,on:true,kind:"exclude",
     note:"To improve: allow a calculated sacrifice that wins material or position",
-    // TODO (improvement): also allow a deliberate sacrifice that is calculated to win material or a better position.
-    // True when, after my move, the opponent can capture one of my pieces and I cannot recapture on that square.
-    // The moved piece is exempt when the move was a capture.
-    test:(g,me)=>{const h=g.history({verbose:true}),m=h[h.length-1];
-      for(const c of g.moves({verbose:true})){if(!c.captured)continue;if(m&&m.captured&&c.to===m.to)continue;
-        g.move(mv(c));const back=g.moves({verbose:true}).some(x=>x.to===c.to&&x.captured);g.undo();if(!back)return true}
+    // TODO (improvement): also allow a deliberate quiet sacrifice that is calculated to win material or a better position.
+    // True when MY MOVE leaves a piece capturable by the opponent with no recapture on that square, and the piece lost is worth
+    // MORE than what my move just captured (standard values 1/3/3/5/9). A piece that was already hanging before my move
+    // (same square, did not move) is not counted: the move did not cause it.
+    pre:g=>{try{g.move(null)}catch(e){return new Set()}const o=new Set(hangs(g).map(c=>c.to));g.undo();return o},
+    test:(g,me,pre)=>{const h=g.history({verbose:true}),m=h[h.length-1],gain=m&&m.captured?FV[m.captured]:0;
+      for(const c of hangs(g)){if(FV[c.captured]<=gain)continue;if(pre&&pre.has(c.to)&&(!m||m.to!==c.to))continue;return true}
       return false}},
   {id:"material",name:"Material: value of each piece type",tier:2,weight:100,on:true,always:true,vals:MAT,
     fn:g=>{let s=0;g.board().forEach(row=>row.forEach(p=>{if(p)s+=(p.color==="w"?1:-1)*MAT[p.type]}));return s}},
@@ -151,7 +155,7 @@ function best(g,depth){
       g.undo();if(ok)return {move:mv(m),san:m.san,score:0,mate:false,parts:[],nodes:0,excluded:0}}}
   // Exclusion stage (root only): drop moves an active exclude rule rejects; if all are dropped, keep them all.
   const X=RULES.filter(r=>r.kind==="exclude"&&act(r,ctx));
-  if(X.length){const keep=root.filter(m=>{g.move(mv(m));const bad=X.some(r=>r.test(g,ctx.me));g.undo();return !bad});if(keep.length){excluded+=root.length-keep.length;root=keep}}
+  if(X.length){const pres=X.map(r=>r.pre?r.pre(g,ctx.me):null);const keep=root.filter(m=>{g.move(mv(m));const bad=X.some((r,i)=>r.test(g,ctx.me,pres[i]));g.undo();return !bad});if(keep.length){excluded+=root.length-keep.length;root=keep}}
   let bm=null,a=-Infinity;
   for(const m of root){if(m.promotion)ctx.pro[m.color]++;g.move(mv(m));const v=-nm(g,depth-1,-Infinity,-a,1,0);g.undo();if(m.promotion)ctx.pro[m.color]--;if(!bm||v>a){a=v;bm=m}}
   if(!bm)return null;

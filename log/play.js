@@ -273,7 +273,7 @@ const perfOf=M=>{const s=M.played?(M.w+M.d/2)/M.played:0;return !M.played?"—":
 const putB=M=>{const a=loadB(),o={id:M.id,date:M.id,elo:M.elo,depth:M.depth,n:M.n,played:M.played,w:M.w,d:M.d,l:M.l,rules:M.rules,games:M.games},k=a.findIndex(b=>b.id===M.id);if(k<0)a.unshift(o);else a[k]=o;saveB(a)};
 let svAll=false;
 function renderSaved(){
-  const a=loadGames(),box=$("plSaved"),has=a.length||(E&&loadB().length);box.style.display=has?"":"none";if(!has)return;$("plGCnt").textContent=a.length;if(E)$("plGClr").innerHTML=clrAsk?`<span class="gq">Delete all?</span><button class="pl-btn gy" data-cy="1">Delete</button><button class="pl-btn gn" data-cn="1">Cancel</button>`:`<button class="pl-btn gn" data-cl="1">Clear</button>`;
+  const a=loadGames(),box=$("plSaved"),has=a.length||(E&&loadB().length);box.style.display=has?"":"none";if(!has)return;$("plGCnt").innerHTML=`<span class="rc"><b>${a.length}</b>games</span>${E?`<span class="rc"><b>${loadB().length}</b>groups</span>`:""}`;if(E)$("plGClr").innerHTML=clrAsk?`<span class="gq">Delete all?</span><button class="pl-btn gy" data-cy="1">Delete</button><button class="pl-btn gn" data-cn="1">Cancel</button>`:`<button class="pl-btn gn" data-cl="1">Clear</button>`;
   const B=E?loadB():[],inB=new Set(B.flatMap(b=>b.games||[])),byId=new Map(a.map(g=>[g.id,g]));
   const LIM=10,u0=a.filter(g=>!inB.has(g.id)),tot=B.length+u0.length,cut=!svAll&&tot>LIM;let bi=0;
   $("plGList").innerHTML=B.filter(()=>!cut||bi++<LIM).map(b=>{const d=new Date(b.date),gs=(b.games||[]).map(x=>byId.get(x)).filter(Boolean);
