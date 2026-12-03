@@ -740,8 +740,9 @@ html::-webkit-scrollbar-thumb:hover {
   background: rgba(255,255,255,.08);
 }
 .mvx.cur {
-  background: rgba(255,255,255,.16);
-  border-bottom-color: rgba(255,255,255,.25);
+  background: var(--accent, #d4a84b);
+  color: #1b1b1d !important;
+  border-bottom-color: rgba(0,0,0,.25);
 }
 .fig {
   font-size: 16px;
@@ -1757,3 +1758,5 @@ header>.themebtn,.syncw {
 #plGCnt .rc { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 9px; border-radius: 999px; background: #2a2a28; color: #9a9a96; font-size: 12px; font-weight: 400; }
 #plGCnt .rc b { color: #e8e6df; font-size: 13px; }
 .eng-warn.eng-info { color: #9a9a96; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; font-size: 15px; line-height: 1; vertical-align: middle; }
+.eng-tip { white-space: pre-line; max-width: 340px; }
+.rtp { color: #e8b923; font-size: 12px; margin-left: 6px; font-weight: 600; }
