@@ -36,24 +36,21 @@ const RULES=[
         for(const q of p.cov){const t=B[q>>3][q&7];if(!t||t.color!==p.color)n++}
         s+=sg(p.color)*n}
       return s}},
-  {id:"promote",name:"Promotion: when the opponent has only pawns, push the closest free pawn",info:"Works when my pieces are worth less than two rooks and the opponent has only the king and pawns. Takes my closest pawn to promotion with no enemy pawn in front of it. If the enemy king is outside its square, push it. If not, my king and pieces protect it and my king walks in front of it",tier:"Eval",weight:10,on:true,
-    fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);let s=0;const ch=(a,b)=>Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));
-      for(const col of["w","b"]){const en=opp(col),dir=col==="w"?-1:1,last=col==="w"?0:7;let mm=0,em=0,K=null,EK=null;const pw=[];
-        for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=B[r][c];if(!p)continue;
-          if(p.type==="k"){if(p.color===col)K=[r,c];else EK=[r,c]}
-          else if(p.type!=="p"){if(p.color===col)mm+=MAT[p.type];else em++}
-          else if(p.color===col)pw.push([r,c])}
-        if(em||!pw.length||mm>=2*MAT.r||!K||!EK)continue;
-        // Closest pawn to promotion with no enemy pawn in front of it on its file.
-        let best=null,bd=9;
-        for(const[r,c]of pw){let free=true;for(let x=r+dir;x>=0&&x<8;x+=dir){const q=B[x][c];if(q&&q.type==="p"&&q.color===en){free=false;break}}
-          if(!free)continue;let d=Math.abs(last-r);if(d===6)d=5;if(d<bd){bd=d;best=[r,c]}}
-        if(!best)continue;const[r,c]=best;
-        // Square rule: the enemy king catches the pawn if it reaches the promotion square in time (one move less when I am to move).
-        const runs=ch(EK,[last,c])>bd-(g.turn()===col?1:0);let v;
-        if(runs)v=20-bd;
-        else{const sq=r*8+c,prot=P.some(p=>p.color===col&&p.cov.includes(sq));v=(6-bd)+(prot?2:0)-ch(K,[r+dir,c])}
-        s+=sg(col)*v}
+  {id:"lone",name:"Lone king: push it to the edge and bring my king close",info:"Works when the opponent has only the king. Better when its king is far from the center (a corner with two bishops, a corner of the bishop's color with bishop and knight), my king is close to it, it has few squares to step to, and the area it can walk in is small",tier:"Eval",star:true,weight:10,on:true,always:true,phase:"end",
+    fn:(g,ctx)=>{const {P}=analysis(g,ctx);let s=0;const ch=(a,b)=>Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));
+      for(const col of["w","b"]){const mine=P.filter(p=>p.color===col),his=P.filter(p=>p.color!==col);
+        if(his.length!==1||mine.length<2)continue;
+        const K=mine.find(p=>p.type==="k"),EK=his[0],k=[K.r,K.f],e=[EK.r,EK.f];
+        const pc=mine.filter(p=>p.type!=="k").map(p=>p.type).sort().join("");let edge;
+        if(pc==="bn"||pc==="bb"){const b=mine.find(p=>p.type==="b"),par=(b.r+b.f)%2,cs=[[0,0],[0,7],[7,0],[7,7]].filter(q=>pc==="bb"||(q[0]+q[1])%2===par);
+          edge=2*(7-Math.min(...cs.map(q=>ch(e,q))))}
+        else edge=(Math.abs(2*EK.r-7)+Math.abs(2*EK.f-7)-2);
+        // Squares the lone king can step to (not covered by my pieces).
+        const cv=new Set();for(const p of mine)for(const q of p.cov)cv.add(q);let fr=0;
+        for(const[dr,dc]of D_Q){const a=EK.r+dr,b=EK.f+dc;if(a>=0&&a<8&&b>=0&&b<8&&!cv.has(a*8+b))fr++}
+        // Area: squares the lone king can reach by walking through squares my pieces don't cover.
+        const seen=new Set([EK.r*8+EK.f]),st=[EK.r*8+EK.f];while(st.length){const q=st.pop();for(const[dr,dc]of D_Q){const a=(q>>3)+dr,b=(q&7)+dc,n=a*8+b;if(a>=0&&a<8&&b>=0&&b<8&&!cv.has(n)&&!seen.has(n)){seen.add(n);st.push(n)}}}
+        s+=sg(col)*(edge+3*(7-ch(k,e))+2*(8-fr)+(64-seen.size))}
       return s}},
   {id:"search",name:"Search: how many half-moves ahead to look",info:"Each half-move is one move by one side. Even depths end on the opponent's reply and are more accurate; odd depths end on my own move and are optimistic. Cost grows several times per extra half-move",tier:"Search",fixed:true,depth:3},
   {id:"order",name:"Tie-break",info:"Captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in the order chess.js generates them (scanning the board from a8 to h1)",tier:"Last",fixed:true},
@@ -62,8 +59,8 @@ const KEY="cc_eng_rules";
 RULES.forEach(r=>{r.phase=r.phase||"all"});
 const PH={end:12};
 const DEF=JSON.parse(JSON.stringify(RULES.map(r=>({id:r.id,on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase})))),DPH={end:PH.end};
-try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");if(c._ph){if(c._ph.end>=2)PH.end=Math.round(c._ph.end)}const pv=c._ph&&c._ph.v===4;RULES.forEach(r=>{if(pv&&!r.fixed&&c[r.id]&&["all","end"].includes(c[r.id].phase))r.phase=c[r.id].phase;if((!r.fixed||r.depth!=null)&&c[r.id]){if(r.depth!=null&&isFinite(c[r.id].depth)&&c[r.id].depth>=1)r.depth=Math.round(c[r.id].depth);if(!r.always&&typeof c[r.id].on==="boolean")r.on=c[r.id].on;if(isFinite(c[r.id].weight))r.weight=+c[r.id].weight;if(r.vals&&c[r.id].vals)for(const k of "pnbrq")if(isFinite(c[r.id].vals[k]))r.vals[k]=+c[r.id].vals[k]}})}catch(e){}
-const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed||r.depth!=null)c[r.id]={on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase}});c._ph={end:PH.end,v:4};localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
+try{const c=JSON.parse(localStorage.getItem(KEY)||"{}");if(c._ph){if(c._ph.end>=2)PH.end=Math.round(c._ph.end)}const pv=c._ph&&c._ph.v===5;RULES.forEach(r=>{if(pv&&!r.fixed&&c[r.id]&&["all","end"].includes(c[r.id].phase))r.phase=c[r.id].phase;if((!r.fixed||r.depth!=null)&&c[r.id]){if(r.depth!=null&&isFinite(c[r.id].depth)&&c[r.id].depth>=1)r.depth=Math.round(c[r.id].depth);if(!r.always&&typeof c[r.id].on==="boolean")r.on=c[r.id].on;if(isFinite(c[r.id].weight))r.weight=+c[r.id].weight;if(r.vals&&c[r.id].vals)for(const k of "pnbrq")if(isFinite(c[r.id].vals[k]))r.vals[k]=+c[r.id].vals[k]}})}catch(e){}
+const save=()=>{try{const c={};RULES.forEach(r=>{if(!r.fixed||r.depth!=null)c[r.id]={on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase}});c._ph={end:PH.end,v:5};localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
 
 const MATE=1e6,QD=4,EXT_PLIES=6,EXT_NODES=5000;
 // Phase: endgame when the pieces on the board (kings and pawns included) are at most PH.end, else general only.
