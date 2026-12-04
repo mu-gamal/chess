@@ -36,21 +36,24 @@ const RULES=[
         for(const q of p.cov){const t=B[q>>3][q&7];if(!t||t.color!==p.color)n++}
         s+=sg(p.color)*n}
       return s}},
-  {id:"lone",name:"Lone king: push it to the edge and bring my king close",info:"Works when the opponent has only the king. Better when its king is far from the center (a corner with two bishops, a corner of the bishop's color with bishop and knight), my king is close to it, it has few squares to step to, and the area it can walk in is small",tier:"Eval",star:true,weight:10,on:true,always:true,phase:"end",
-    fn:(g,ctx)=>{const {P}=analysis(g,ctx);let s=0;const ch=(a,b)=>Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));
-      for(const col of["w","b"]){const mine=P.filter(p=>p.color===col),his=P.filter(p=>p.color!==col);
-        if(his.length!==1||mine.length<2)continue;
-        const K=mine.find(p=>p.type==="k"),EK=his[0],k=[K.r,K.f],e=[EK.r,EK.f];
-        const pc=mine.filter(p=>p.type!=="k").map(p=>p.type).sort().join("");let edge;
-        if(pc==="bn"||pc==="bb"){const b=mine.find(p=>p.type==="b"),par=(b.r+b.f)%2,cs=[[0,0],[0,7],[7,0],[7,7]].filter(q=>pc==="bb"||(q[0]+q[1])%2===par);
-          edge=2*(7-Math.min(...cs.map(q=>ch(e,q))))}
-        else edge=(Math.abs(2*EK.r-7)+Math.abs(2*EK.f-7)-2);
-        // Squares the lone king can step to (not covered by my pieces).
-        const cv=new Set();for(const p of mine)for(const q of p.cov)cv.add(q);let fr=0;
-        for(const[dr,dc]of D_Q){const a=EK.r+dr,b=EK.f+dc;if(a>=0&&a<8&&b>=0&&b<8&&!cv.has(a*8+b))fr++}
-        // Area: squares the lone king can reach by walking through squares my pieces don't cover.
-        const seen=new Set([EK.r*8+EK.f]),st=[EK.r*8+EK.f];while(st.length){const q=st.pop();for(const[dr,dc]of D_Q){const a=(q>>3)+dr,b=(q&7)+dc,n=a*8+b;if(a>=0&&a<8&&b>=0&&b<8&&!cv.has(n)&&!seen.has(n)){seen.add(n);st.push(n)}}}
-        s+=sg(col)*(edge+3*(7-ch(k,e))+2*(8-fr)+(64-seen.size))}
+  {id:"hunt",name:"King hunt: close the enemy king's escape squares and find safe checks",info:"Counts the squares next to the enemy king that are closed: off the board, held by its own pieces or watched by mine (a piece checking along a line also closes the squares behind the king). Adds the squares my knights, bishops, rooks and queens can give check from in one move that the opponent does not watch",tier:"Eval",weight:10,on:true,
+    fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);let s=0;const ok=(a,b)=>a>=0&&a<8&&b>=0&&b<8;
+      for(const col of["w","b"]){const EK=P.find(p=>p.type==="k"&&p.color!==col);if(!EK)continue;
+        // My covered squares with the enemy king lifted off the board, so lines go through it.
+        const kp=B[EK.r][EK.f];B[EK.r][EK.f]=null;const mc=new Set();
+        for(const p of P)if(p.color===col)for(const q of(p.type==="b"||p.type==="r"||p.type==="q"?covers(B,p.r,p.f,p):p.cov))mc.add(q);
+        B[EK.r][EK.f]=kp;
+        let closed=0;for(const[dr,dc]of D_Q){const a=EK.r+dr,b=EK.f+dc;if(!ok(a,b)){closed++;continue}const t=B[a][b];if((t&&t.color===EK.color)||mc.has(a*8+b))closed++}
+        // Squares a piece of mine can check from: empty or holding an enemy piece, not watched by the opponent.
+        const hc=new Set();for(const p of P)if(p.color!==col)for(const q of p.cov)hc.add(q);
+        const chk={n:new Set(),b:new Set(),r:new Set()};
+        for(const[dr,dc]of D_N){const a=EK.r+dr,b=EK.f+dc;if(ok(a,b))chk.n.add(a*8+b)}
+        for(const[k,D]of[["b",D_B],["r",D_R]])for(const[dr,dc]of D){let a=EK.r+dr,b=EK.f+dc;while(ok(a,b)){const t=B[a][b];if(t&&t.color===col)break;chk[k].add(a*8+b);if(t)break;a+=dr;b+=dc}}
+        const safe=new Set();
+        for(const p of P){if(p.color!==col||p.type==="p"||p.type==="k")continue;
+          for(const q of p.cov){const t=B[q>>3][q&7];if(t&&t.color===col||hc.has(q)||safe.has(q))continue;
+            if(p.type==="q"?chk.b.has(q)||chk.r.has(q):chk[p.type].has(q))safe.add(q)}}
+        s+=sg(col)*(closed+safe.size)}
       return s}},
   {id:"search",name:"Search: how many half-moves ahead to look",info:"Each half-move is one move by one side. Even depths end on the opponent's reply and are more accurate; odd depths end on my own move and are optimistic. Cost grows several times per extra half-move",tier:"Search",fixed:true,depth:3},
   {id:"order",name:"Tie-break",info:"Captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in the order chess.js generates them (scanning the board from a8 to h1)",tier:"Last",fixed:true},
