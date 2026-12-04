@@ -717,7 +717,7 @@ function runPar(M,N){
       sf.send("ucinewgame");
       while(M.on&&!g.isGameOver()&&g.history().length<1000){
         if(g.turn()===user){const t0=performance.now(),r=await askRules(g.history()),dt=performance.now()-t0;thk+=dt;if(!M.on)return;if(r){why[g.history().length]=packWhy(r);if(!wo&&r.parts&&r.parts.length)wo=r.parts.map(p=>p.id);addRt(rt,r.times)}const mv=r&&r.move||(g.moves({verbose:true})[0]);g.move({from:mv.from,to:mv.to,promotion:mv.promotion});tm[g.history().length-1]=dt;pub()}
-        else{await new Promise(r=>setTimeout(r,Math.random()*30));if(!M.on)return;const t1=performance.now();[...opts,"position fen "+g.fen(),go].forEach(c=>sf.send(c));const l=await sf.wait(x=>x.startsWith("bestmove")),dt=performance.now()-t1;if(!M.on)return;const u=l.split(" ")[1];if(!u||u==="(none)")break;g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});tm[g.history().length-1]=dt;pub()}}
+        else{await new Promise(r=>setTimeout(r,sf.seeded?Math.random()*30:k*20+Math.random()*10));sf.seeded=true;if(!M.on)return;const t1=performance.now();[...opts,"position fen "+g.fen(),go].forEach(c=>sf.send(c));const l=await sf.wait(x=>x.startsWith("bestmove")),dt=performance.now()-t1;if(!M.on)return;const u=l.split(" ")[1];if(!u||u==="(none)")break;g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});tm[g.history().length-1]=dt;pub()}}
       if(!M.on)return;delete M.live[k];
       let res="1/2-1/2",msg="Draw by 50-move rule";
       if(g.isCheckmate()){const youWin=g.turn()!==user;res=(youWin?user==="w":user!=="w")?"1-0":"0-1";msg=youWin?"Checkmate, you win":"Checkmate, engine wins"}
