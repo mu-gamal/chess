@@ -61,51 +61,6 @@ const RULES=[
         s+=sg(p.color)*n}
       return s}},
   {id:"search",name:"Search: how many half-moves ahead to look",info:"Each half-move is one move by one side. Even depths end on the opponent's reply and are more accurate; odd depths end on my own move and are optimistic. Cost grows several times per extra half-move",tier:"Search",fixed:true,depth:3},
-  {id:"mate",name:"Mate by checks: play a forced mate, never allow one",tier:1,on:false,kind:"exclude",depth:10,
-    note:"A mating net with a quiet move (not a check) is not seen",
-    // Exclusion part (after my move, the opponent to move): 1 when he has a forced mate by checks.
-    test(g){return mateBy(g,this.depth,new Map())?1:0}},
-  {id:"fork",name:"Fork: one move attacks two pieces and wins material (both sides)",tier:2,weight:100,on:false,
-    // For every piece and every square it can go to (piece geometry, pins ignored): the enemy pieces it would attack from there.
-    // A target counts when it is unprotected (gain = its value) or worth more than the attacker (gain = the difference); the king counts as a check.
-    // The landing square must be safe: not attacked, or attacked only by pieces not cheaper than the attacker while I defend it.
-    // Gain = the second best target (the opponent saves the best one), or the best target when it is a check. Side to move counts in full, the other side half (a threat only).
-    fn:(g,ctx)=>{const {B,P}=analysis(g,ctx),A={w:new Array(64).fill(0),b:new Array(64).fill(0)},M={w:new Array(64).fill(99),b:new Array(64).fill(99)};
-      for(const p of P)for(const q of p.cov){A[p.color][q]++;if(FV[p.type]<M[p.color][q])M[p.color][q]=FV[p.type]}
-      const best={w:0,b:0};
-      for(const p of P){const c=p.color,e=opp(c),v=FV[p.type],D=[];
-        if(p.type==="p"){const d=fwd(c),r1=p.r+d;
-          if(r1>=0&&r1<8&&!B[r1][p.f]){D.push(r1*8+p.f);const r2=p.r+2*d;if(p.r===(c==="w"?6:1)&&!B[r2][p.f])D.push(r2*8+p.f)}
-          for(const q of p.cov){const t=B[q>>3][q&7];if(t&&t.color===e&&t.type!=="k")D.push(q)}}
-        else for(const q of p.cov){const t=B[q>>3][q&7];if(t&&(t.color===c||t.type==="k"))continue;if(p.type==="k"&&A[e][q])continue;D.push(q)}
-        for(const d of D){const dr=d>>3,df=d&7;
-          if(p.type!=="k"&&A[e][d]){const own=A[c][d]-(p.type!=="p"&&p.cov.includes(d)?1:0);if(M[e][d]<v||own<=0)continue}
-          const o=B[p.r][p.f],keep=B[dr][df];B[p.r][p.f]=null;B[dr][df]=o;const cov=covers(B,dr,df,p);B[dr][df]=keep;B[p.r][p.f]=o;
-          let chk=false;const gs=[];
-          for(const q of cov){if(q===d)continue;const t=B[q>>3][q&7];if(!t||t.color!==e)continue;if(t.type==="k"){chk=true;continue}
-            const gn=A[e][q]===0?FV[t.type]:FV[t.type]-v;if(gn>0)gs.push(gn)}
-          gs.sort((x,y)=>y-x);const gn=chk?(gs[0]||0):(gs[1]||0);if(gn>best[c])best[c]=gn}}
-      const s=g.turn();return sg(s)*best[s]+sg(opp(s))*best[opp(s)]/2}},
-  {id:"king_safety",name:"King safety: pieces aiming at each king, minus its defenders",tier:2,weight:30,on:false,
-    // King zone = the king square and the 8 squares around it. Attackers = enemy knights, bishops, rooks and queens covering a zone square;
-    // defenders = my knights, bishops, rooks and queens covering a zone square. Danger = attackers minus defenders (never below 0).
-    fn:(g,ctx)=>{const {B,P}=analysis(g,ctx),Z={w:new Set(),b:new Set()};
-      for(const p of P)if(p.type==="k")for(let dr=-1;dr<=1;dr++)for(let df=-1;df<=1;df++){const r=p.r+dr,f=p.f+df;if(r>=0&&r<8&&f>=0&&f<8)Z[p.color].add(r*8+f)}
-      const n={w:{a:0,d:0},b:{a:0,d:0}};
-      for(const p of P){if(p.type==="p"||p.type==="k")continue;const e=opp(p.color);
-        if(p.cov.some(q=>Z[e].has(q)))n[e].a++;
-        if(p.cov.some(q=>Z[p.color].has(q)))n[p.color].d++}
-      const dg=c=>Math.max(0,n[c].a-n[c].d);return dg("b")-dg("w")}},
-  {id:"king_stay",name:"King: stays put and behind its own pawn while the enemy queen is on",tier:2,weight:10,on:false,
-    // Per side, only while the enemy queen is on the board: +2 when one of my pawns stands in front of my king on its file,
-    // -1 for every king move in the game (castling and moves out of check are free). So the king moves only to reach a closed file.
-    fn:(g,ctx)=>{const {B}=analysis(g,ctx),Q={w:false,b:false},K={};
-      for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=B[r][f];if(!p)continue;if(p.type==="q")Q[p.color]=true;if(p.type==="k")K[p.color]=[r,f]}
-      const mv={w:0,b:0};for(const m of g.history())if(m.piece==="k"&&!m.ck&&Math.abs(m.from.charCodeAt(0)-m.to.charCodeAt(0))!==2)mv[m.color]++;
-      const side=c=>{if(!Q[opp(c)]||!K[c])return 0;const [r,f]=K[c],d=fwd(c);let cov=0;
-        for(let x=r+d;x>=0&&x<8;x+=d){const p=B[x][f];if(p&&p.type==="p"&&p.color===c){cov=1;break}}
-        return 2*cov-mv[c]};
-      return side("w")-side("b")}},
   {id:"eg_squeeze",name:"Squeeze the enemy king when ahead",tier:2,weight:20,on:false,phase:"end",
     // When ahead, fewer legal king moves for the opponent is better.
     fn:g=>{const [L]=leader(g);if(!L)return 0;const k=movesOf(g,opp(L),{piece:"k"});return L==="w"?-k:k}},
@@ -135,17 +90,6 @@ const ord=ms=>ms.sort((a,b)=>pri(b)-pri(a));
 const mv=m=>({from:m.from,to:m.to,promotion:m.promotion});
 const chk=g=>g.inCheck?g.inCheck():g.isCheck();
 
-// Forced mate by checks: a move of the side to move after which every reply loses to more checks, ending in mate within rem half-moves.
-// Only checking moves for the attacker; every legal reply for the defender. Positions already solved are remembered (T).
-const MK=(g,m)=>g.make?g.make(m):g.move(mv(m)),UM=g=>g.unmake?g.unmake():g.undo();
-function mateBy(g,rem,T){if(rem<1)return null;const key=g.key?g.key()+":"+rem:null;if(key&&T.has(key))return T.get(key);
-  let found=null;
-  for(const m of g.moves({verbose:true})){MK(g,m);
-    if(chk(g)){const rs=g.moves({verbose:true});
-      if(!rs.length)found=m;
-      else if(rem>=3){let all=true;for(const r of rs){MK(g,r);const x=mateBy(g,rem-2,T);UM(g);if(!x){all=false;break}}if(all)found=m}}
-    UM(g);if(found)break}
-  if(key)T.set(key,found);return found}
 function best(g0,depth){
   // The search runs on the fast board (same rules and move order as chess.js); SAN comes from the real game.
   const g=self.FastBoard?self.FastBoard.from(g0):g0,sanOf=m=>{const x=g0.moves({verbose:true}).find(y=>y.from===m.from&&y.to===m.to&&(y.promotion||"")===(m.promotion||""));return x?x.san:m.san};
@@ -169,9 +113,6 @@ function best(g0,depth){
     return bv}
   let root=ord(g.moves({verbose:true})),excluded=0;
   // Exclusion stage (root only): drop moves an active exclude rule rejects; if every move is rejected, keep the ones with the least damage.
-  // Mate by checks (attack): play the shortest forced mate by checks I have.
-  {const MR=RULES.find(r=>r.id==="mate"&&act(r,ctx));if(MR){const t0=performance.now();let m=null;const T=new Map();for(let d=1;d<=MR.depth&&!m;d+=2)m=mateBy(g,d,T);PROF.mate=performance.now()-t0;
-    if(m)return done({move:mv(m),san:sanOf(m),score:MATE,mate:true,parts:[],nodes:0,excluded:0},"mate")}}
   const X=RULES.filter(r=>r.kind==="exclude"&&act(r,ctx));
   if(X.length){const pres=X.map(r=>r.pre?r.pre(g,ctx.me):null);const loss=root.map(m=>{g.move(mv(m));let v=0;X.forEach((r,i)=>{const t0=performance.now();v=Math.max(v,+r.test(g,ctx.me,pres[i])||0);PROF[r.id]=(PROF[r.id]||0)+performance.now()-t0});g.undo();return v});const mn=Math.min(...loss),keep=root.filter((m,i)=>loss[i]===mn);excluded+=root.length-keep.length;root=keep}
   let bm=null,a=-Infinity;

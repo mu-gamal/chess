@@ -56,7 +56,6 @@ class FastBoard{
   make(m){const c=this.t,o=other(c),B=this.b;
     this.h.push({m,cw:this.cs.w,cb:this.cs.b,ep:this.ep,hm:this.hm,fm:this.fm,kw:this.k.w,kb:this.k.b,z1:this.z1,z2:this.z2});
     if(m.fl&NUL){this.xe();this.xt();if(c==="b")this.fm++;this.hm++;this.t=o;this.ep=-1;return}
-    if(B[m.f].type==="k"&&!(m.fl&(KC|QC)))m.ck=this.kingAttacked(c); // king move made while in check (for the king rule)
     this.xe();this.xc();
     const f=m.f,t=m.t;if(m.captured&&!(m.fl&EP))this.xp(t);
     this.xp(f);B[t]=B[f];B[f]=null;this.xp(t);
