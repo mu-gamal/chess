@@ -87,7 +87,7 @@ export default function makeGames(C) {
   const loadGames = () => games(gk)
 
   // Fills in a saved game's analysis once it is read, if that game is still the one shown.
-  const loadAnal = (id) => {
+  const loadAnal = (id, ply) => {
     const gen = st.gen
 
     getAnal(gk, id).then((r) => {
@@ -95,6 +95,7 @@ export default function makeGames(C) {
       const a = unpackAnal(r, hist())
       if (a) {
         st.anal = a
+        if (ply) st.view = ply
         render()
       }
     })
@@ -313,7 +314,7 @@ export default function makeGames(C) {
     saveB(a)
   }
 
-  function openSaved(id) {
+  function openSaved(id, ply) {
     st.watch = null
     const r = loadGames().find((g) => g.id === id)
     if (!r) return
@@ -371,7 +372,7 @@ export default function makeGames(C) {
     st.view = hist().length
     st.anal = null
     render()
-    loadAnal(r.id)
+    loadAnal(r.id, ply)
   }
 
   function importGame(raw) {

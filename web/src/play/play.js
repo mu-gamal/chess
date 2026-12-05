@@ -1274,13 +1274,7 @@ const mountPlay = (rootId, gk, E) => {
     loadGames,
     loadB,
     analyzingId: () => (st.analyzing ? st.gid : null),
-    open: (id, ply) => {
-      openSaved(id)
-      if (ply && st.anal) {
-        st.view = ply
-        render()
-      }
-    },
+    open: (id, ply) => openSaved(id, ply),
     delGame: (id) => {
       dropIds([id])
       bump()

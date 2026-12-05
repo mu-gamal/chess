@@ -171,7 +171,7 @@ export default function MoveList({ api }) {
           <Time api={api} h={h} j={b} mx={mx} />
         </span>
       </div>,
-      ...vars((v) => v.base === a || v.base === b),
+      ...vars((v) => (v.base === a || v.base === b) && v.base < h.length),
     )
   }
 
