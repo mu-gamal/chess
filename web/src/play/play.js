@@ -1,35 +1,22 @@
 import { Chess } from '../engine/chess.js'
 import RuleEngine from '../engine/rules.js'
 import PIECES from '../data/pieces.js'
-import OPENINGS from '../data/openings.js'
-import { makeEngine, playSearch, evalPos } from '../engine/stockfish.js'
-import { classifyMove } from './analysis.js'
-import {
-  gKey,
-  evTxt,
-  gemini,
-  XC,
-  XO,
-  xNm,
-  xNew,
-  xMob,
-  xShield,
-  XD,
-  xMotifs,
-  xLine,
-  xSum,
-} from './explain.js'
+import { makeEngine, playSearch } from '../engine/stockfish.js'
+import { gKey } from './explain.js'
 import { createSound } from './sound.js'
-import { lineF, MAXE, sfN, rtR, packWhy, addRt, f2 } from './format.js'
-import { MARK } from './badges.js'
+import { lineF, MAXE, packWhy, addRt } from './format.js'
+import { SF_PATH, newRulesWorker } from './workers.js'
+import makeGames from './games.js'
+import makeAnalyze from './analyze.js'
+import makeInput from './input.js'
+import makeMatch from './match.js'
+import makeLayout from './layout.js'
 
-const BASE = import.meta.env.BASE_URL,
-  SF_PATH = BASE + 'stockfish/stockfish-19-lite-single.js'
-
-const newRulesWorker = () =>
-  new Worker(new URL('../engine/rules.worker.js', import.meta.url), {
-    type: 'module',
-  })
+// Adds a part's names to the shared context, getters kept.
+const share = (C, o) => (
+  Object.defineProperties(C, Object.getOwnPropertyDescriptors(o)),
+  o
+)
 
 const mountPlay = (rootId, gk, E) => {
   const root = document.getElementById(rootId)
@@ -309,6 +296,8 @@ const mountPlay = (rootId, gk, E) => {
 
   function render() {
     renderEval()
+    bump()
+    requestAnimationFrame(() => fit())
   }
 
   function caps(side) {
@@ -511,308 +500,65 @@ const mountPlay = (rootId, gk, E) => {
     }
   }
 
-  const RES = () =>
-    /you win/i.test(st.over)
-      ? st.user === 'w'
-        ? '1-0'
-        : '0-1'
-      : /engine wins|you resigned/i.test(st.over)
-        ? st.user === 'w'
-          ? '0-1'
-          : '1-0'
-        : /draw/i.test(st.over)
-          ? '1/2-1/2'
-          : '*'
-
-  function buildPgn() {
-    const h = hist(),
-      d = new Date(),
-      dt = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
-
-    const hd =
-      st.mode === 'play'
-        ? {
-            Event: 'Chess Crack vs Stockfish',
-            Date: dt,
-            White: st.user === 'w' ? 'You' : `Stockfish (${sfN(st.gameElo)})`,
-            Black: st.user === 'b' ? 'You' : `Stockfish (${sfN(st.gameElo)})`,
-            Result: RES(),
-            TimeControl: st.tc === 'none' ? '-' : TCS[st.tc].join('+'),
-          }
-        : Object.assign(
-            { Event: st.title || 'Analysis', Date: dt },
-            st.hd || {},
-          )
-
-    hd.Result = hd.Result || '*'
-    if (st.startFen !== STD) {
-      hd.SetUp = '1'
-      hd.FEN = st.startFen
-    }
-
-    let s =
-      Object.entries(hd)
-        .map(([k, v]) => `[${k} "${v}"]`)
-        .join('\n') + '\n\n'
-
-    h.forEach((m, i) => {
-      const n = plyNo(i + 1)
-      if (m.color === 'w') s += `${n}. `
-      else if (i === 0) s += `${n}... `
-      s += m.san + ' '
-    })
-
-    return s + hd.Result
-  }
-
-  const loadGames = () => {
-    try {
-      return JSON.parse(localStorage.getItem(gk) || '[]')
-    } catch (e) {
-      return []
-    }
-  }
-
-  const saveGames = (a) => {
-    a = a.slice()
-    while (a.length) {
-      try {
-        localStorage.setItem(gk, JSON.stringify(a))
-        return
-      } catch (e) {
-        a.pop()
-      }
-    }
-    try {
-      localStorage.setItem(gk, '[]')
-    } catch (e) {}
-  }
-
-  function packAnal(a) {
-    const ev = []
-    for (let i = 0; i <= hist().length; i++) ev.push(a[i])
-    return {
-      ev,
-      l2: a.l2,
-      pv: a.pv,
-      bestUci: a.bestUci || [],
-      alts: a.alts || [],
-      at: a.at || Date.now(),
-    }
-  }
-
-  function buildCls(a, h) {
-    const n = h.length,
-      g = newG(),
-      fens = [g.fen()]
-
-    h.forEach((m) => {
-      g.move(m.san)
-      fens.push(g.fen())
-    })
-
-    a.cls = []
-    a.bestSan = []
-    for (let i = 1; i <= n; i++) {
-      const u = a.bestUci && a.bestUci[i]
-      if (u) {
-        try {
-          a.bestSan[i] = new Chess(fens[i - 1]).move({
-            from: u.slice(0, 2),
-            to: u.slice(2, 4),
-            promotion: u[4],
-          }).san
-        } catch (e) {}
-      }
-    }
-    const BK = OPENINGS
-    let inBook = true
-    for (let i = 1; i <= n; i++) {
-      if (inBook && fens[i].split(' ').slice(0, 4).join(' ') in BK) {
-        a.cls[i] = 'book'
-        a.bestSan[i] = null
-        continue
-      }
-      inBook = false
-      const played = h[i - 1].from + h[i - 1].to + (h[i - 1].promotion || '')
-
-      a.cls[i] = classifyMove({
-        eB: a[i - 1],
-        eA: a[i],
-        best: a.bestUci && a.bestUci[i],
-        l2: a.l2[i - 1],
-        pvA: a.pv[i],
-        played,
-        mover: h[i - 1].color,
-        fenB: fens[i - 1],
-        fenA: fens[i],
-      })
-
-      if (/^(bril|great|best)$/.test(a.cls[i])) a.bestSan[i] = null
-    }
-  }
-
-  function unpackAnal(r, h) {
-    if (!r || !r.ev || !r.l2 || !r.pv) return null
-
-    const a = {
-      done: true,
-      l2: r.l2,
-      pv: r.pv,
-      bestUci: r.bestUci || [],
-      alts: r.alts || [],
-      at: r.at,
-    }
-
-    r.ev.forEach((e, i) => (a[i] = e))
-    buildCls(a, h)
-    return a
-  }
-
-  function storeGame() {
-    const a = loadGames(),
-      id = Date.now()
-
-    a.unshift({
-      id,
-      date: id,
-      user: st.user,
-      elo: st.gameElo,
-      tc: st.tc,
-      res: RES(),
-      msg: st.over,
-      moves: hist().map((m) => m.san),
-      times: st.times.slice(),
-      think: +((st.thk || 0) / 1000).toFixed(1),
-      why: st.why,
-      wo: st.wo,
-      rt: rtR(st.rt),
-    })
-
-    saveGames(a)
-    st.gid = id
-    bump()
-  }
-
-  function storeImport() {
-    const a = loadGames(),
-      mv = hist().map((m) => m.san),
-      W = st.hd.White || 'White',
-      Bk = st.hd.Black || 'Black',
-      res = st.hd.Result || '*'
-
-    const ex = a.find(
-      (g) =>
-        g.kind === 'pgn' &&
-        g.white === W &&
-        g.black === Bk &&
-        g.startFen === st.startFen &&
-        g.moves.join(' ') === mv.join(' '),
-    )
-
-    if (ex) {
-      st.gid = ex.id
-      if (!(ex.times && ex.times.length) && st.times.length) {
-        ex.times = st.times.slice()
-        saveGames(a)
-      }
-      return ex
-    }
-
-    const m = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(st.hd.Date || ''),
-      id = Date.now()
-
-    a.unshift({
-      id,
-      kind: 'pgn',
-      date: m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : id,
-      white: W,
-      black: Bk,
-      res,
-      startFen: st.startFen,
-      moves: mv,
-      times: st.times.slice(),
-    })
-
-    saveGames(a)
-    st.gid = id
-    return null
-  }
-
-  function setLastWin() {
-    if (E) {
-      try {
-        const v = +localStorage.getItem('cc_eng_elo')
-        if (v >= 1000 && v <= 3100) st.elo = v
-      } catch (e) {}
-      return
-    }
-
-    const g = loadGames()
-      .filter(
-        (g) => !g.kind && g.elo && g.res === (g.user === 'w' ? '1-0' : '0-1'),
-      )
-      .sort((a, b) => b.elo - a.elo)[0]
-
-    st.elo = g ? Math.min(MAXE, g.elo + 100) : 1000
-    st.bestWin = g ? g.elo : 0
-  }
-
-  const loadB = () => {
-      try {
-        return JSON.parse(localStorage.getItem(gk + '_b') || '[]')
-      } catch (e) {
-        return []
-      }
+  // Shared with the split-out parts below.
+  const C = {
+    $,
+    B,
+    E,
+    SET,
+    STD,
+    TCS,
+    act,
+    bump,
+    canEx,
+    closePromo,
+    exOf,
+    fenAt,
+    getAnal,
+    gk,
+    go,
+    hist,
+    live,
+    mine,
+    newG,
+    newGame,
+    get playEng() {
+      return playEng
     },
-    saveB = (a) => {
-      try {
-        localStorage.setItem(gk + '_b', JSON.stringify(a))
-      } catch (e) {}
-    }
-
-  const whyText = (w, wo) => {
-    const a = String(w).split(',').map(Number),
-      R = RuleEngine.rules,
-      nm = (id) => (R.find((r) => r.id === id) || {}).name || id
-
-    let t =
-      a[0] === 1
-        ? 'Forced mate by checks'
-        : a[0] === 2
-          ? 'Promote when the new piece is safe'
-          : 'Evaluation' + (a[1] ? ` (${a[1]} moves excluded)` : '')
-
-    if (a[0] === 0 && wo)
-      wo.forEach((id, i) => {
-        if (a[i + 2] !== undefined && a[i + 2] !== 0)
-          t += `\n${nm(id)}  ${f2(a[i + 2])}`
-      })
-    return t
+    set playEng(v) {
+      playEng = v
+    },
+    plyNo,
+    preOn,
+    render,
+    resetVars,
+    root,
+    rootId,
+    get ruleCfg() {
+      return ruleCfg
+    },
+    get sd() {
+      return sd
+    },
+    st,
+    step,
+    tryMove,
+    userTurn,
   }
 
-  const putB = (M) => {
-    const a = loadB(),
-      o = {
-        id: M.id,
-        date: M.id,
-        elo: M.elo,
-        depth: M.depth,
-        n: M.n,
-        played: M.played,
-        w: M.w,
-        d: M.d,
-        l: M.l,
-        rules: M.rules,
-        games: M.games,
-        last: M.last,
-      },
-      k = a.findIndex((b) => b.id === M.id)
-
-    if (k < 0) a.unshift(o)
-    else a[k] = o
-    saveB(a)
-  }
+  const {
+    buildPgn,
+    dropIds,
+    importGame,
+    loadB,
+    loadGames,
+    openSaved,
+    saveB,
+    saveGames,
+    setLastWin,
+    storeGame,
+    whyText,
+  } = share(C, makeGames(C))
 
   const subs = new Set()
 
@@ -821,72 +567,6 @@ const mountPlay = (rootId, gk, E) => {
   function bump() {
     ver++
     subs.forEach((f) => f())
-  }
-
-  function openSaved(id) {
-    st.watch = null
-    const r = loadGames().find((g) => g.id === id)
-    if (!r) return
-    const g = new Chess(r.startFen || STD)
-    try {
-      r.moves.forEach((m) => g.move(m))
-    } catch (e) {
-      return
-    }
-    closePromo()
-    resetVars()
-    st.gen++
-    st.analGen = (st.analGen || 0) + 1
-    st.mode = 'pgn'
-    st.startFen = STD
-    st.arrows = []
-    st.marks = {}
-    st.game = g
-    st.user = r.user
-    st.flip = r.user === 'b'
-    st.gameElo = r.elo
-    st.running = false
-    st.thinking = false
-    st.sel = null
-    st.analyzing = false
-    st.times = (r.times || []).slice()
-    st.phase = 'game'
-    st.gid = r.id
-    st.why = r.why || []
-    st.wo = r.wo || null
-    if (r.kind === 'pgn') {
-      st.startFen = r.startFen || STD
-      st.user = 'w'
-      st.flip = false
-      st.title = `${r.white} vs ${r.black}`
-      st.vs = { w: r.white, b: r.black }
-      st.hd = { White: r.white, Black: r.black, Result: r.res }
-      st.over = r.res !== '*' ? r.res : 'Imported game'
-    } else {
-      st.title = `You vs Stockfish (${sfN(r.elo)})`
-
-      st.vs =
-        r.user === 'w'
-          ? { w: 'You', b: `Stockfish (${sfN(r.elo)})` }
-          : { w: `Stockfish (${sfN(r.elo)})`, b: 'You' }
-
-      st.hd = {
-        White: r.user === 'w' ? 'You' : `Stockfish (${sfN(r.elo)})`,
-        Black: r.user === 'b' ? 'You' : `Stockfish (${sfN(r.elo)})`,
-        Result: r.res,
-      }
-
-      st.over = r.msg || r.res
-    }
-    st.view = hist().length
-    const a = unpackAnal(r.anal, hist())
-    if (a) {
-      st.anal = a
-      render()
-    } else {
-      st.anal = null
-      render()
-    }
   }
 
   function finish(msg) {
@@ -1375,422 +1055,10 @@ const mountPlay = (rootId, gk, E) => {
     maybeEngine()
   }
 
-  function importGame(raw) {
-    const hd = {}
-
-    raw.replace(/\[(\w+)\s+"([^"]*)"\]/g, (_, k, v) => {
-      hd[k] = v
-    })
-
-    let sv = raw.replace(/^\s*\[\w+\s+"[^"]*"\]\s*$/gm, ' ').trim()
-    let g, mode
-    if (!sv) sv = hd.FEN || STD
-    try {
-      if (/^[1-8pnbrqkPNBRQK]+(\/[1-8pnbrqkPNBRQK]+){7}\s/.test(sv + ' ')) {
-        try {
-          g = new Chess(sv)
-        } catch (e) {
-          throw new Error('Invalid FEN', { cause: e })
-        }
-        st.startFen = g.fen()
-        mode = 'fen'
-      } else {
-        try {
-          g = new Chess(hd.FEN || STD)
-        } catch (e) {
-          throw new Error('Invalid FEN header', { cause: e })
-        }
-        st.startFen = g.fen()
-        mode = 'pgn'
-        let s2 = sv
-        while (/\([^()]*\)/.test(s2)) s2 = s2.replace(/\([^()]*\)/g, ' ')
-        const clk = []
-        for (const t of s2
-          .replace(/\$\d+/g, ' ')
-          .match(/\{[^}]*\}|[^\s{}]+/g) || []) {
-          if (t[0] === '{') {
-            const c = /%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(t)
-            if (c && g.history().length)
-              clk[g.history().length - 1] =
-                (+c[1] * 3600 + +c[2] * 60 + +c[3]) * 1000
-            continue
-          }
-          const mt = t.replace(/^\d+\.(\.\.)?/, '')
-          if (!mt || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(mt)) continue
-          try {
-            g.move(mt)
-          } catch (e) {
-            throw new Error('Illegal move: ' + mt, { cause: e })
-          }
-        }
-        var pgnTimes = []
-
-        const tcm = /^(\d+)(?:\+(\d+))?/.exec(hd.TimeControl || ''),
-          base = tcm ? +tcm[1] * 1000 : null,
-          inc = tcm && tcm[2] ? +tcm[2] * 1000 : 0,
-          prev = {}
-
-        g.history({ verbose: true }).forEach((m, i) => {
-          const c = clk[i]
-          if (c === undefined) return
-          const pv = prev[m.color] !== undefined ? prev[m.color] : base
-          if (pv !== null && pv !== undefined)
-            pgnTimes[i] = Math.max(0, pv - c + inc)
-          prev[m.color] = c
-        })
-
-        if (!g.history().length) throw new Error('No moves found')
-      }
-    } catch (e) {
-      return e.message
-    }
-    closePromo()
-    st.gen++
-    st.analGen = (st.analGen || 0) + 1
-    try {
-      playEng && playEng.send('stop')
-    } catch (e) {}
-    resetVars()
-    st.mode = mode
-    st.arrows = []
-    st.marks = {}
-    st.game = g
-    st.user = 'w'
-    st.flip = false
-    st.running = false
-    st.thinking = false
-    st.sel = null
-    st.anal = null
-    st.analyzing = false
-    st.times = mode === 'pgn' && typeof pgnTimes !== 'undefined' ? pgnTimes : []
-    st.phase = 'game'
-
-    st.title =
-      hd.White && hd.Black ? `${hd.White} vs ${hd.Black}` : 'Imported game'
-
-    st.vs = hd.White && hd.Black ? { w: hd.White, b: hd.Black } : null
-    st.gid = null
-
-    st.hd = {}
-
-    const headers = ['White', 'Black', 'Result', 'Date', 'Event']
-
-    headers.forEach((k) => {
-      if (hd[k]) st.hd[k] = hd[k]
-    })
-
-    if (mode === 'pgn') {
-      st.over = hd.Result && hd.Result !== '*' ? hd.Result : 'Imported game'
-      st.view = 0
-      const ex = storeImport()
-      const a = ex && unpackAnal(ex.anal, hist())
-      if (a) {
-        st.anal = a
-        render()
-      } else {
-        render()
-      }
-    } else {
-      st.over = null
-      st.view = hist().length
-      render()
-    }
-  }
-
-  // Best net material the side to move can win by capturing on `sq` (recaptures included, least valuable attacker first); >=0 since it may decline.
-
-  let fq = Promise.resolve()
-
-  function liveClassify(ply, fenB, fenA, mv) {
-    const BK = OPENINGS
-    if (fenA.split(' ').slice(0, 4).join(' ') in BK) {
-      st.fcls[ply] = 'book'
-      return
-    }
-    const tok = st.fTok
-
-    fq = fq
-      .then(async () => {
-        if (tok !== st.fTok) return
-        const eng = getAnal()
-        await eng.ready
-
-        const b = await evalPos(eng, fenB, 18, 2),
-          a = await evalPos(eng, fenA, 18, 1)
-
-        if (tok !== st.fTok) return
-
-        st.fcls[ply] = classifyMove({
-          eB: b.e,
-          eA: a.e,
-          best: b.u,
-          l2: b.lines[1] ? b.lines[1].e : null,
-          pvA: a.lines[0] ? a.lines[0].pv : [],
-          played: mv.from + mv.to + (mv.promotion || ''),
-          mover: mv.color,
-          fenB,
-          fenA,
-        })
-
-        render()
-      })
-      .catch(() => {})
-  }
-
-  const EXC = {}
-
-  let exForm = false,
-    exOpen = null
-
-  function exCtx() {
-    const a = st.anal,
-      i = st.view
-
-    if (!a || !a.done || st.cv >= 0 || i < 1) return null
-
-    const h = hist(),
-      m = h[i - 1],
-      fb = fenAt(i - 1).fen()
-
-    return { a, i, m, fb, key: fb + '|' + m.san }
-  }
-
-  // Explain facts: the code finds the reasons (material, loose pieces, forks, pins, mate, activity), the model only phrases them.
-
-  XD.q = [...XD.b, ...XD.r]
-
-  async function explain() {
-    const c = exCtx()
-    if (!c) return
-    if (!gKey()) {
-      exForm = true
-      bump()
-      return
-    }
-
-    const { a, i, m, fb, key } = c,
-      cls = a.cls[i],
-      best = a.bestUci && a.bestUci[i]
-
-    const played = m.from + m.to + (m.promotion || ''),
-      playedIsBest = best === played,
-      fa = fenAt(i).fen()
-
-    EXC[key] = { loading: true }
-    bump()
-    try {
-      const eng = getAnal()
-      await eng.ready
-
-      const rb = await evalPos(eng, fb, 20, 1, 1500),
-        ra = await evalPos(eng, fa, 20, 1, 1500)
-
-      const pvB = (rb.lines[0] && rb.lines[0].pv) || [],
-        pvA = (ra.lines[0] && ra.lines[0].pv) || []
-
-      const c = m.color,
-        o = XO(c),
-        gB = new Chess(fb),
-        gA = new Chess(fa),
-        F = [],
-        label = MARK[cls] ? MARK[cls][1] : 'Move'
-
-      const bm =
-        best && !playedIsBest
-          ? (() => {
-              try {
-                return new Chess(fb).move({
-                  from: best.slice(0, 2),
-                  to: best.slice(2, 4),
-                  promotion: best[4],
-                })
-              } catch (e) {
-                return null
-              }
-            })()
-          : null
-
-      F.push(
-        `${XC(c)} played ${m.san}, rated "${label}".${bm ? ` The engine's best move was ${bm.san}.` : ''}`,
-      )
-
-      const mp = xMotifs(gA, m)
-      if (mp.length) F.push(`What ${m.san} does: ${mp.join('; ')}.`)
-      const ln = xNew(gA, gB, c)
-      if (ln.length)
-        F.push(
-          `After ${m.san}, ${XC(c)}'s ${ln.map(xNm).join(', ')} ${ln.length > 1 ? 'are' : 'is'} undefended or attacked by a cheaper piece.`,
-        )
-
-      const LA = xLine(fb, [m.from + m.to + (m.promotion || ''), ...pvA], c),
-        rp = LA.mvs[1]
-
-      if (rp) {
-        const mr = xMotifs(rp.g, rp.mv)
-        if (mr.length)
-          F.push(
-            `${XC(o)}'s strongest reply is ${rp.mv.san}: ${mr.join('; ')}.`,
-          )
-      }
-      F.push(`Material after ${m.san} with best play: ${xSum(LA, c)}.`)
-      // The best line must start with the analysis' best move: the quick search above can pick a different first move.
-      if (bm) {
-        const pvBm =
-          pvB[0] === best
-            ? pvB
-            : [
-                best,
-                ...((
-                  (
-                    await evalPos(
-                      eng,
-                      (() => {
-                        const t = new Chess(fb)
-                        t.move(bm.san)
-                        return t.fen()
-                      })(),
-                      20,
-                      1,
-                      1500,
-                    )
-                  ).lines[0] || {}
-                ).pv || []),
-              ]
-
-        const LB = xLine(fb, pvBm, c),
-          b0 = LB.mvs[0]
-
-        if (b0) {
-          const mb = xMotifs(b0.g, b0.mv)
-          if (mb.length) F.push(`What ${bm.san} would do: ${mb.join('; ')}.`)
-          const ob = xNew(b0.g, gB, o)
-          if (ob.length)
-            F.push(
-              `After ${bm.san}, ${XC(o)}'s ${ob.map(xNm).join(', ')} would be undefended or attacked by a cheaper piece.`,
-            )
-        }
-        F.push(`Material after ${bm.san} with best play: ${xSum(LB, c)}.`)
-      }
-
-      const em = (e) =>
-        e && e.mate !== undefined && e.mate !== 0
-          ? e.mate > 0
-            ? 'w'
-            : 'b'
-          : null
-
-      if (em(ra.e))
-        F.push(`After ${m.san}, ${XC(em(ra.e))} has a forced checkmate.`)
-      if (em(rb.e) === c && em(ra.e) !== c)
-        F.push(
-          `Before ${m.san}, ${XC(c)} had a forced checkmate and missed it.`,
-        )
-
-      F.push(
-        `Activity: ${XC(c)} has ${xMob(gA, c)} moves (was ${xMob(gB, c)}), ${XC(o)} has ${xMob(gA, o)} (was ${xMob(gB, o)}). ${XC(c)}'s king pawn shield: ${xShield(gA, c)} pawns (was ${xShield(gB, c)}).`,
-      )
-
-      F.push(`Evaluation before: ${evTxt(rb.e)}, after: ${evTxt(ra.e)}.`)
-
-      const prompt = `Chess coach. In at most 2 short sentences of plain English, explain ${bm ? `why ${m.san} is rated "${label}" and why ${bm.san} is better` : `why ${m.san} is a strong move`}.
-Rules:
-- Give the reason in words: what is won or lost in material, king safety or piece activity.
-- No move sequences. Besides ${m.san}${bm ? ' and ' + bm.san : ''}, mention at most one move, and only if it is the key tactic itself.
-- Use only the facts below, never invent threats. No evaluation numbers, no filler, never comment on missing information.
-
-Facts:
-${F.join('\n')}`
-
-      EXC[key] = { text: await gemini(prompt) }
-    } catch (e) {
-      EXC[key] = { err: e.message || 'Failed' }
-    }
-    bump()
-  }
-
-  addEventListener('pointerdown', (e) => {
-    if (exOpen && !e.target.closest('#plExBody,#plExW')) {
-      exOpen = null
-      bump()
-    }
-  })
-
-  async function analyze() {
-    let fin
-    const done = new Promise((r) => (fin = r))
-    try {
-      navigator.locks &&
-        navigator.locks.request('cc-analysis', () => done).catch(() => {})
-    } catch (e) {}
-    try {
-      return await analyze0()
-    } finally {
-      fin()
-    }
-  }
-
-  async function analyze0() {
-    const h = hist()
-    if (!h.length) return
-    resetVars()
-    const ag = (st.analGen = (st.analGen || 0) + 1)
-    const eng = getAnal()
-    await eng.ready
-    const a = { bestUci: [], alts: [] }
-
-    const n = h.length,
-      L = Math.max(2, SET.lines),
-      t0 = performance.now()
-
-    const g = newG()
-    const fens = [g.fen()]
-
-    h.forEach((m) => {
-      g.move(m.san)
-      fens.push(g.fen())
-    })
-
-    for (let i = 0; i <= n; i++) {
-      if (ag !== st.analGen) return
-      st.analyzing = `Analyzing ${i}/${n}`
-      bump()
-      const r = await evalPos(eng, fens[i], 18, L)
-      a[i] = r.e
-
-      a.alts[i] = r.lines
-        .map((x) => ({ u: x.pv[0], e: x.e }))
-        .filter((x) => x.u)
-
-      const u = r.u
-      a.l2 = a.l2 || []
-      a.pv = a.pv || []
-      a.l2[i] = r.lines[1] ? r.lines[1].e : null
-      a.pv[i] = r.lines[0] ? r.lines[0].pv.slice(0, 1) : []
-      if (u && i < n) a.bestUci[i + 1] = u
-    }
-    buildCls(a, h)
-    try {
-      localStorage.setItem(
-        'cc_tpp',
-        String((performance.now() - t0) / (n + 1) / lineF(L)),
-      )
-    } catch (e) {}
-    a.done = true
-    a.at = Date.now()
-    st.anal = a
-    st.analyzing = false
-    if (st.gid) {
-      const L = loadGames(),
-        r = L.find((g) => g.id === st.gid)
-
-      if (r) {
-        r.anal = packAnal(a)
-        saveGames(L)
-        bump()
-      }
-    }
-    render()
-  }
+  const { EXC, analyze, exCtx, explain, liveClassify } = share(
+    C,
+    makeAnalyze(C),
+  )
 
   function go(n) {
     st.arrows = []
@@ -1814,250 +1082,7 @@ ${F.join('\n')}`
     render()
   }
 
-  B.addEventListener('contextmenu', (e) => e.preventDefault())
-
-  const rcCancel = (e) => {
-    if (st.promo) {
-      st.rcAt = performance.now()
-      e.preventDefault()
-      closePromo()
-      st.sel = null
-      render()
-      return
-    }
-    if (!(st.drag || st.sel)) return
-    st.rcAt = performance.now()
-    e.preventDefault()
-    if (st.drag) {
-      st.drag.cancel = true
-      st.drag.ghost.remove()
-      const d = st.drag
-      st.drag = null
-      st.sel = null
-      d.cleanup && d.cleanup()
-      render()
-    } else {
-      st.sel = null
-      render()
-    }
-  }
-
-  addEventListener(
-    'mousedown',
-    (e) => {
-      if (e.button === 2) rcCancel(e)
-    },
-    true,
-  )
-
-  addEventListener(
-    'contextmenu',
-    (e) => {
-      if (st.drag || st.sel || st.promo) rcCancel(e)
-    },
-    true,
-  )
-
-  let spDown = false
-
-  const spOk = () =>
-    root.closest('.tabpane').classList.contains('on') &&
-    !/INPUT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)
-
-  addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && spOk()) {
-      e.preventDefault()
-      spDown = true
-    }
-  })
-
-  addEventListener('keyup', (e) => {
-    if (e.code === 'Space') spDown = false
-    if (e.key === 'Escape' && st.pre) {
-      st.pre = null
-      render()
-    }
-  })
-
-  addEventListener('blur', () => {
-    spDown = false
-  })
-
-  B.addEventListener('mousedown', (e) => {
-    if (e.button === 2 && st.pre) {
-      st.pre = null
-      st.rcAt = performance.now()
-      render()
-      return
-    }
-    if (
-      e.button !== 2 ||
-      performance.now() - st.rcAt < 60 ||
-      st.phase !== 'game' ||
-      (st.over && !(st.anal && st.anal.done))
-    )
-      return
-    const q = e.target.closest('.sq')
-    st.arDown = q ? q.dataset.sq : null
-  })
-
-  addEventListener('mousemove', (e) => {
-    if (!st.arDown) return
-
-    const t = document.elementFromPoint(e.clientX, e.clientY),
-      q = t && t.closest && t.closest('#plB .sq'),
-      pv = q && q.dataset.sq !== st.arDown ? st.arDown + q.dataset.sq : null
-
-    if (pv !== (st.arPv || null)) {
-      st.arPv = pv
-      bump()
-    }
-  })
-
-  addEventListener('mouseup', (e) => {
-    if (e.button !== 2 || !st.arDown) return
-    if (st.arPv) {
-      st.arPv = null
-      bump()
-    }
-
-    const t = document.elementFromPoint(e.clientX, e.clientY),
-      q = t && t.closest && t.closest('#plB .sq'),
-      a = st.arDown
-
-    st.arDown = null
-    if (!q) return
-    if (q.dataset.sq === a) {
-      const c = e.shiftKey || spDown ? 'b' : 'r'
-      if (st.marks[a] === c) delete st.marks[a]
-      else st.marks[a] = c
-      render()
-      return
-    }
-
-    const k = a + q.dataset.sq,
-      i = st.arrows.indexOf(k)
-
-    if (i < 0) st.arrows.push(k)
-    else st.arrows.splice(i, 1)
-    render()
-  })
-
-  B.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return
-    const s0 = (e.target.closest('.sq') || {}).dataset
-    if (st.arrows.length || Object.keys(st.marks).length) {
-      st.arrows = []
-      st.marks = {}
-      render()
-    }
-    const sq = s0 && s0.sq ? B.querySelector(`.sq[data-sq="${s0.sq}"]`) : null
-    if (!sq) return
-    if (!canEx() && !(live() && (userTurn() || preOn()))) return
-
-    const s = sq.dataset.sq,
-      p = act().get(s)
-
-    if (st.sel && st.sel !== s && !mine(p)) {
-      if (tryMove(st.sel, s, undefined, true)) return
-    }
-    if (mine(p)) {
-      st.sel = s
-      e.preventDefault()
-      const img = sq.querySelector('.pc')
-      const ghost = img.cloneNode()
-      ghost.className = 'pl-ghost'
-      const w = sq.getBoundingClientRect().width
-      ghost.style.width = ghost.style.height = w + 'px'
-      document.body.appendChild(ghost)
-
-      const mvG = (ev) => {
-        ghost.style.left = ev.clientX - w / 2 + 'px'
-        ghost.style.top = ev.clientY - w / 2 + 'px'
-      }
-
-      mvG(e)
-      st.drag = { from: s, ghost, moved: false }
-      document.documentElement.classList.add('pl-grabbing')
-      render()
-
-      const hov = (q) => {
-        B.querySelectorAll('.sq.hov').forEach((x) => {
-          if (x !== q) x.classList.remove('hov')
-        })
-
-        if (q) q.classList.add('hov')
-      }
-
-      const move = (ev) => {
-        st.drag.moved = true
-        mvG(ev)
-        const t = document.elementFromPoint(ev.clientX, ev.clientY)
-        hov(t && t.closest ? t.closest('#plB .sq') : null)
-      }
-
-      const up = (ev) => {
-        if (!st.drag || ev.button === 2) return
-        hov(null)
-        document.documentElement.classList.remove('pl-grabbing')
-        removeEventListener('pointermove', move)
-        removeEventListener('pointerup', up)
-        ghost.remove()
-        const d = st.drag
-        st.drag = null
-        const t = document.elementFromPoint(ev.clientX, ev.clientY)
-        const tq = t && t.closest && t.closest('#plB .sq')
-        if (tq && tq.dataset.sq !== d.from && d.moved) {
-          st.noAnim = true
-          if (tryMove(d.from, tq.dataset.sq)) return
-          st.noAnim = false
-        } else if (
-          tq &&
-          tq.dataset.sq !== d.from &&
-          tryMove(d.from, tq.dataset.sq, undefined, true)
-        )
-          return
-        render()
-      }
-
-      st.drag.cleanup = () => {
-        hov(null)
-        document.documentElement.classList.remove('pl-grabbing')
-        removeEventListener('pointermove', move)
-        removeEventListener('pointerup', up)
-      }
-
-      addEventListener('pointermove', move)
-      addEventListener('pointerup', up)
-    } else {
-      st.sel = null
-      st.pre = null
-      render()
-    }
-  })
-
-  addEventListener('keydown', (e) => {
-    if (
-      !root.closest('.tabpane').classList.contains('on') ||
-      (/INPUT|TEXTAREA/.test(document.activeElement.tagName) &&
-        document.activeElement.type !== 'range')
-    )
-      return
-
-    const k = {
-      ArrowLeft: () => step(-1),
-      ArrowRight: () => step(1),
-      Home: () => go(0),
-      End: () => go(hist().length),
-    }[e.key]
-
-    if (k) {
-      e.preventDefault()
-      k()
-    }
-  })
-
-  setLastWin()
+  share(C, makeInput(C))
 
   const again = () => {
     if (!(st.match && st.match.par)) stopMatch()
@@ -2082,458 +1107,9 @@ ${F.join('\n')}`
     render()
   }
 
-  function startMatch() {
-    stopMatch()
-    st.watch = null
-    const par = Math.max(1, Math.min(10, Math.round(+$('plPar').value) || 1))
+  const { matchNext, showWatch, startMatch, stopMatch } = share(C, makeMatch(C))
 
-    st.match = {
-      id: Date.now(),
-      n: Math.max(1, Math.min(500, +$('plGames').value || 1)),
-      played: 0,
-      w: 0,
-      d: 0,
-      l: 0,
-      elo: st.elo,
-      depth: sd(),
-      first: st.colorPick,
-      on: true,
-      games: [],
-      rules: RuleEngine.rules
-        .filter((r) => r.fixed || r.on)
-        .map((r) =>
-          r.depth != null
-            ? { id: r.id, name: r.name, depth: r.depth }
-            : r.kind
-              ? { id: r.id, name: r.name }
-              : {
-                  id: r.id,
-                  name: r.name,
-                  weight: r.weight,
-                  vals: r.vals,
-                  phase: r.phase,
-                },
-        ),
-    }
-
-    putB(st.match)
-    if (par > 1) runPar(st.match, par)
-    else newGame()
-  }
-
-  function stopMatch() {
-    const M = st.match
-    if (M) {
-      M.on = false
-      if (M.live) M.live = {}
-      if (M.kill) M.kill()
-    }
-  }
-
-  function showWatch() {
-    const M = st.match,
-      L = M && M.live && M.live[st.watch]
-
-    if (!L) return
-    const g = new Chess()
-    L.sans.forEach((m) => g.move(m))
-
-    const follow =
-      st.mode !== 'pgn' || st.wKey !== L.idx || st.view >= (st.wLen || 0)
-
-    if (st.wKey !== L.idx) {
-      closePromo()
-      resetVars()
-      st.wKey = L.idx
-      st.arrows = []
-      st.marks = {}
-    }
-
-    const nm = (c) => (c === L.user ? 'Rules engine' : `Stockfish (${M.elo})`),
-      w = nm('w'),
-      b = nm('b')
-
-    st.mode = 'pgn'
-    st.startFen = STD
-    st.game = g
-    st.user = L.user
-    st.flip = L.user === 'b'
-    st.gameElo = M.elo
-    st.running = false
-    st.thinking = false
-    st.sel = null
-    st.analyzing = false
-    st.analGen = (st.analGen || 0) + 1
-    st.times = (L.times || []).slice()
-    st.phase = 'game'
-    st.gid = null
-    st.anal = null
-    st.title = `Live game ${L.idx + 1}`
-    st.vs = { w, b }
-    st.hd = { White: w, Black: b, Result: '*' }
-    st.over = 'Live game'
-    st.wLen = g.history().length
-    if (follow) st.view = st.wLen
-    render()
-  }
-
-  let lastGid = 0
-
-  function runPar(M, N) {
-    M.par = true
-    M.started = 0
-    M.live = {}
-    M.ws = []
-    M.cfg = ruleCfg()
-    M.ph = Object.assign({}, RuleEngine.ph)
-
-    M.kill = () => {
-      M.ws.forEach((f) => {
-        try {
-          f()
-        } catch (e) {}
-      })
-
-      M.ws = []
-    }
-
-    st.phase = 'setup'
-    st.mode = 'play'
-    render()
-    let alive = N
-
-    const slot = async (k) => {
-      const sf = makeEngine(SF_PATH),
-        rw = newRulesWorker()
-
-      M.ws.push(
-        () => sf.kill(),
-        () => rw.terminate(),
-      )
-
-      await sf.ready
-      let rid = 0
-
-      const tick = () => {
-        bump()
-        if (st.watch === k && st.match === M) showWatch()
-      }
-
-      const askRules = (sans) =>
-        new Promise((res) => {
-          const id = ++rid
-
-          rw.onmessage = (e) => {
-            if (e.data.id === id) res(e.data.r)
-          }
-
-          rw.postMessage({
-            id,
-            startFen: STD,
-            sans,
-            depth: M.depth,
-            ph: M.ph,
-            cfg: M.cfg,
-          })
-        })
-
-      const opts =
-        M.elo >= 1320
-          ? [
-              'setoption name Skill Level value 20',
-              'setoption name UCI_LimitStrength value true',
-              'setoption name UCI_Elo value ' + M.elo,
-            ]
-          : [
-              'setoption name UCI_LimitStrength value false',
-              'setoption name Skill Level value ' +
-                Math.round((M.elo - 1000) / 100),
-            ]
-
-      const go =
-        M.elo < 1320
-          ? 'go depth ' + (1 + Math.round((M.elo - 1000) / 100))
-          : 'go nodes 100000'
-
-      while (M.on && M.started < M.n) {
-        let thk = 0
-
-        const why = [],
-          rt = {}
-
-        let wo = null
-
-        const tm = [],
-          idx = M.started++,
-          pub = () => {
-            M.live[k] = { idx, user, sans: g.history(), times: tm }
-            tick()
-          },
-          user =
-            M.first === 'r'
-              ? Math.random() < 0.5
-                ? 'w'
-                : 'b'
-              : idx % 2
-                ? M.first === 'w'
-                  ? 'b'
-                  : 'w'
-                : M.first,
-          g = new Chess()
-
-        sf.send('ucinewgame')
-        while (M.on && !g.isGameOver() && g.history().length < 1000) {
-          if (g.turn() === user) {
-            const t0 = performance.now(),
-              r = await askRules(g.history()),
-              dt = performance.now() - t0
-
-            thk += dt
-            if (!M.on) return
-            if (r) {
-              why[g.history().length] = packWhy(r)
-              if (!wo && r.parts && r.parts.length)
-                wo = r.parts.map((p) => p.id)
-              addRt(rt, r.times)
-            }
-            const mv = (r && r.move) || g.moves({ verbose: true })[0]
-            g.move({ from: mv.from, to: mv.to, promotion: mv.promotion })
-            tm[g.history().length - 1] = dt
-            pub()
-          } else {
-            await new Promise((r) =>
-              setTimeout(
-                r,
-                sf.seeded ? Math.random() * 30 : k * 20 + Math.random() * 10,
-              ),
-            )
-
-            sf.seeded = true
-            if (!M.on) return
-
-            const t1 = performance.now()
-
-            for (const c of [...opts, 'position fen ' + g.fen(), go]) sf.send(c)
-
-            const l = await sf.wait((x) => x.startsWith('bestmove')),
-              dt = performance.now() - t1
-
-            if (!M.on) return
-            const u = l.split(' ')[1]
-            if (!u || u === '(none)') break
-            g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] })
-            tm[g.history().length - 1] = dt
-            pub()
-          }
-        }
-        if (!M.on) return
-        delete M.live[k]
-
-        let res = '1/2-1/2',
-          msg = 'Draw by 50-move rule'
-
-        if (g.isCheckmate()) {
-          const youWin = g.turn() !== user
-          res = (youWin ? user === 'w' : user !== 'w') ? '1-0' : '0-1'
-          msg = youWin ? 'Checkmate, you win' : 'Checkmate, engine wins'
-        } else if (g.isStalemate()) msg = 'Draw by stalemate'
-        else if (g.isThreefoldRepetition()) msg = 'Draw by repetition'
-        else if (g.isInsufficientMaterial()) msg = 'Draw, insufficient material'
-
-        const id = (lastGid = Math.max(Date.now(), lastGid + 1)),
-          a = loadGames()
-
-        a.unshift({
-          id,
-          date: id,
-          user,
-          elo: M.elo,
-          tc: 'none',
-          res,
-          msg,
-          moves: g.history(),
-          times: tm.slice(),
-          n: idx + 1,
-          think: +(thk / 1000).toFixed(1),
-          why,
-          wo,
-          rt: rtR(rt),
-        })
-
-        saveGames(a)
-        M.thk = (M.thk || 0) + thk / 1000
-        M.played++
-        if (res === (user === 'w' ? '1-0' : '0-1')) M.w++
-        else if (res === '1/2-1/2') M.d++
-        else M.l++
-        M.games.push(id)
-        M.last = id
-        putB(M)
-        bump()
-        render()
-      }
-      if (--alive === 0) {
-        M.on = false
-        M.live = {}
-        M.kill()
-        st.watch = null
-        render()
-      }
-    }
-
-    for (let k = 0; k < N; k++) slot(k)
-  }
-
-  function matchNext() {
-    const M = st.match
-    if (!M || !M.on) return
-    const R = RES()
-    M.played++
-    M.thk = (M.thk || 0) + (st.thk || 0) / 1000
-    if (R === (st.user === 'w' ? '1-0' : '0-1')) M.w++
-    else if (R === '1/2-1/2') M.d++
-    else M.l++
-    if (st.gid) {
-      M.games.push(st.gid)
-      M.last = st.gid
-    }
-    putB(M)
-    bump()
-    if (M.played < M.n)
-      setTimeout(() => {
-        if (M.on && st.match === M) newGame()
-      }, 1500)
-    else M.on = false
-  }
-
-  const BWK = 'cc_bw_' + rootId,
-    bwGet = () => {
-      try {
-        return +localStorage.getItem(BWK) || 0
-      } catch (e) {
-        return 0
-      }
-    }
-
-  {
-    const sp = $('plSplit')
-
-    sp.addEventListener('dblclick', () => {
-      try {
-        if (E) {
-          const L = root.querySelector('.pl-left'),
-            ex = exOf(L)
-
-          localStorage.setItem(BWK, Math.max(240, 850 - ex))
-        } else localStorage.removeItem(BWK)
-      } catch (e) {}
-      fit()
-    })
-
-    sp.addEventListener('pointerdown', (e) => {
-      e.preventDefault()
-      sp.setPointerCapture(e.pointerId)
-      sp.classList.add('on')
-
-      const x0 = e.clientX,
-        w0 =
-          E && st.phase === 'setup'
-            ? root.querySelector('.pl-left').offsetWidth - 72
-            : B.offsetWidth
-
-      const mv = (ev) => {
-        const w = Math.max(240, Math.round(w0 + ev.clientX - x0))
-        try {
-          localStorage.setItem(BWK, w)
-        } catch (er) {}
-        fit()
-      }
-
-      const up = () => {
-        sp.classList.remove('on')
-        sp.removeEventListener('pointermove', mv)
-        sp.removeEventListener('pointerup', up)
-        sp.removeEventListener('pointercancel', up)
-      }
-
-      sp.addEventListener('pointermove', mv)
-      sp.addEventListener('pointerup', up)
-      sp.addEventListener('pointercancel', up)
-    })
-  }
-
-  const fit = () => {
-    const pane = root.closest('.tabpane')
-    if (!pane.classList.contains('on')) return
-
-    const L = root.querySelector('.pl-left'),
-      side = $('plSide'),
-      MV = $('plMoves'),
-      mst = MV ? MV.scrollTop : 0
-
-    L.style.width = ''
-    side.style.height = ''
-    const narrow = innerWidth <= 900
-
-    const wrap = document.querySelector('.wrap'),
-      pb = parseFloat(getComputedStyle(wrap).paddingBottom) || 0
-
-    const top =
-      L.getBoundingClientRect().top +
-      (getComputedStyle(L).position === 'sticky' ? 0 : scrollY)
-
-    const ex = exOf(L),
-      avail = root.clientWidth - (narrow ? 0 : 300 + 8 + 13) - ex
-
-    const pref = narrow ? 0 : bwGet()
-
-    let w = Math.floor(
-      pref
-        ? Math.min(avail, pref)
-        : Math.min(avail, narrow ? avail : innerHeight - top - pb),
-    )
-
-    w = Math.max(240, w)
-    L.style.width = w + ex + 'px'
-
-    requestAnimationFrame(() => {
-      const bw = B.getBoundingClientRect().width
-      B.style.setProperty('--bs', Math.round((bw / 8) * 0.42) + 'px')
-    })
-
-    if (!narrow && st.phase !== 'setup') {
-      side.style.height = L.getBoundingClientRect().height + 'px'
-      const o = document.documentElement.scrollHeight - innerHeight
-      if (o > 0 && !pref) {
-        L.style.width = Math.max(240, w - o) + ex + 'px'
-        side.style.height = L.getBoundingClientRect().height + 'px'
-      }
-    }
-    if (MV) MV.scrollTop = mst
-  }
-
-  addEventListener('resize', fit)
-  addEventListener('load', fit)
-  if (document.fonts) document.fonts.ready.then(fit)
-  if (window.ResizeObserver) {
-    const ro = new ResizeObserver(() => requestAnimationFrame(fit))
-    document.querySelectorAll('header,.tabs').forEach((x) => ro.observe(x))
-  }
-
-  document
-    .querySelectorAll('.tabs button')
-    .forEach((b) =>
-      b.addEventListener('click', () => requestAnimationFrame(fit)),
-    )
-
-  const origRender = render
-
-  // eslint-disable-next-line no-func-assign
-  render = function () {
-    origRender()
-    bump()
-    requestAnimationFrame(fit)
-  }
+  const { fit } = share(C, makeLayout(C))
 
   const [base] = TCS[st.tc]
   st.clock = { w: base * 1000, b: base * 1000 }
@@ -2541,16 +1117,6 @@ ${F.join('\n')}`
   if (E) {
     const gp = new URLSearchParams(location.search).get('game')
     if (gp) openSaved(+gp)
-  }
-
-  const dropIds = (ids) => {
-    const s = new Set(ids)
-    saveGames(loadGames().filter((g) => !s.has(g.id)))
-    try {
-      const dl = JSON.parse(localStorage.getItem(gk + '_del') || '[]')
-      ids.forEach((x) => dl.push(x))
-      localStorage.setItem(gk + '_del', JSON.stringify(dl))
-    } catch (er) {}
   }
 
   return {
@@ -2616,21 +1182,21 @@ ${F.join('\n')}`
       return {
         ctx: c,
         r: c && EXC[c.key],
-        form: exForm && !gKey(),
-        open: c && exOpen === c.key,
+        form: C.exForm && !gKey(),
+        open: c && C.exOpen === c.key,
       }
     },
     exGo: () => {
       const c = exCtx()
       if (!c) return
       const r = EXC[c.key]
-      if (r && r.text && exOpen !== c.key) {
-        exOpen = c.key
+      if (r && r.text && C.exOpen !== c.key) {
+        C.exOpen = c.key
         bump()
         return
       }
       delete EXC[c.key]
-      exOpen = c.key
+      C.exOpen = c.key
       explain()
     },
     exSave: (v) => {
@@ -2638,9 +1204,9 @@ ${F.join('\n')}`
       try {
         localStorage.setItem('cc_gemini_key', v)
       } catch (er) {}
-      exForm = false
+      C.exForm = false
       const c = exCtx()
-      if (c) exOpen = c.key
+      if (c) C.exOpen = c.key
       explain()
     },
     exForget: () => {
@@ -2649,7 +1215,7 @@ ${F.join('\n')}`
       } catch (er) {}
       const c = exCtx()
       if (c) delete EXC[c.key]
-      exForm = true
+      C.exForm = true
       bump()
     },
     pick: (k, v) => {
