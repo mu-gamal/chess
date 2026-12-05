@@ -1,0 +1,6 @@
+dist
+node_modules
+package-lock.json
+# Vendored library and generated opening book
+src/engine/chess.js
+src/data/openings.js

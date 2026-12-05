@@ -1,45 +1,43 @@
-/* Expandable training and research sections */
-
-details>summary {
+details > summary {
   list-style: none;
   cursor: pointer;
   user-select: none;
 }
-details>summary::-webkit-details-marker {
+details > summary::-webkit-details-marker {
   display: none;
 }
-details>summary h2 {
+details > summary h2 {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-details>summary h2::before {
-  content: "▸";
+details > summary h2::before {
+  content: '▸';
   color: var(--accent);
   font-size: 14px;
-  transition: transform .15s;
+  transition: transform 0.15s;
 }
-details[open]>summary h2::before {
+details[open] > summary h2::before {
   transform: rotate(90deg);
 }
-details>summary:hover h2 {
+details > summary:hover h2 {
   color: var(--accent);
 }
-details>summary h3 {
+details > summary h3 {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-details>summary h3::before {
-  content: "▸";
+details > summary h3::before {
+  content: '▸';
   color: var(--accent);
   font-size: 12px;
-  transition: transform .15s;
+  transition: transform 0.15s;
 }
-details[open]>summary h3::before {
+details[open] > summary h3::before {
   transform: rotate(90deg);
 }
-details>summary:hover h3 {
+details > summary:hover h3 {
   color: var(--accent);
 }
 .stg {
@@ -47,13 +45,13 @@ details>summary:hover h3 {
   margin: 22px 0 6px;
   color: var(--text);
 }
-details>summary h3.stg::before {
+details > summary h3.stg::before {
   font-size: 13px;
 }
 .stnotes {
   margin: 6px 0 12px;
   padding-left: 20px;
-  color: var(--muted,#888);
+  color: var(--muted, #888);
   font-size: 14px;
 }
 .stnotes li {
@@ -198,7 +196,7 @@ table.strat {
 .ex:hover .board {
   outline: 2px solid var(--accent);
 }
-.ex+.ex {
+.ex + .ex {
   margin-top: 14px;
 }
 table.strat td {
@@ -224,17 +222,17 @@ table.strat td:nth-child(4) {
 .stag.ok {
   color: var(--done);
   border-color: var(--done);
-  background: rgba(76,175,122,.12);
+  background: rgba(76, 175, 122, 0.12);
 }
 .stag.pend {
   color: #9a9a9a;
   border-color: #9a9a9a;
-  background: rgba(154,154,154,.12);
+  background: rgba(154, 154, 154, 0.12);
 }
 .stag.wip {
   color: var(--active);
   border-color: var(--active);
-  background: rgba(212,168,75,.12);
+  background: rgba(212, 168, 75, 0.12);
 }
 .rt {
   font-weight: 600;
@@ -263,7 +261,7 @@ table.strat td:nth-child(4) {
   color: var(--text);
   white-space: nowrap;
 }
-.rsteps li>span {
+.rsteps li > span {
   color: var(--muted);
 }
 .tsteps li {
@@ -277,9 +275,8 @@ table.strat td:nth-child(4) {
 }
 .ralh {
   font-size: 12px;
-  color: var(--muted);
   text-transform: uppercase;
-  letter-spacing: .5px;
+  letter-spacing: 0.5px;
 }
 .ralw ul {
   margin: 4px 0 0;
@@ -296,7 +293,8 @@ table.strat td:nth-child(4) {
   color: var(--muted);
   margin: 18px 0 8px;
 }
-details>summary h2,details>summary h3.stg {
+details > summary h2,
+details > summary h3.stg {
   font-size: 19px;
   font-weight: 700;
   color: var(--text);
@@ -307,9 +305,11 @@ details>summary h2,details>summary h3.stg {
   align-items: center;
   gap: 10px;
 }
-details>summary h2::before,details>summary h3.stg::before {
+details > summary h2::before,
+details > summary h3.stg::before {
   font-size: 14px;
 }
-details>summary:hover h2,details>summary:hover h3.stg {
+details > summary:hover h2,
+details > summary:hover h3.stg {
   color: var(--accent);
 }
