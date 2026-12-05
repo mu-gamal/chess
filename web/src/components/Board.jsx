@@ -71,7 +71,6 @@ export default function Board({ api }) {
   const v = api.boardView(),
     st = api.st
 
-  // Slide the moved piece from its old square.
   useLayoutEffect(() => {
     const an = api.takeAnim()
     if (!an) return

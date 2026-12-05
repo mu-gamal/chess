@@ -2,7 +2,6 @@ import Rich, { rich } from './Rich.jsx'
 
 const isNum = (v) => /^[\d,]+$/.test(v)
 
-// Big counts as a power of ten: 1.23 × 10^9. Other values may carry their own markup.
 function big(v) {
   if (!isNum(v)) return v
   const n = Number(v.replace(/,/g, ''))

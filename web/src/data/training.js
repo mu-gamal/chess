@@ -1,4 +1,3 @@
-// Training items per stage, their weights and the overall progress.
 const TW = { rep: 5, ex: 3, ol: 2, gambit: 2, ul: 1, chips: 1 }
 
 // Section items are arrays for some types; the name is the second field for gambits and repertoires.

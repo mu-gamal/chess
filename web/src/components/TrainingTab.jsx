@@ -15,7 +15,6 @@ function Goal({ k, from, to }) {
   )
 }
 
-// A big goal's name and target.
 function BigGoal({ k, v }) {
   return (
     <span className="gs">
@@ -25,7 +24,6 @@ function BigGoal({ k, v }) {
   )
 }
 
-// Goals and the daily list: shown for reference only.
 function Daily() {
   return (
     <>
@@ -38,12 +36,11 @@ function Daily() {
           <u></u>
           <Goal k="FIDE" from="0" to="1800" />
         </span>
-        {/* Placeholder numbers, to be set. */}
         <span className="gnext">
           <Goal k="Engine" from="1500" to="2000" />
         </span>
         <span className="gnext">
-          <Goal k="My Engine" from="1000" to="0%" />
+          <Goal k="My Engine" from="1000" to="95%" />
         </span>
       </div>
       <div className="daily goals">

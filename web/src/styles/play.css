@@ -2113,14 +2113,12 @@ select.eng-pre {
 .eng .pl-left > #plSaved::before {
   display: none;
 }
-/* Max games table. */
 .mx-wrap {
   border: 1px solid var(--line);
   border-radius: 10px;
   /* Scrolls sideways on narrow screens instead of cutting columns off. */
   overflow-x: auto;
 }
-/* Moves, Collapse move and Accuracy: numbers, centred. */
 .mx-tab th:nth-child(3),
 .mx-tab th:nth-child(4),
 .mx-tab th:nth-child(5),

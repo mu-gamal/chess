@@ -1,7 +1,6 @@
 import PIECES from '../data/pieces.js'
 import { MAXE, tier } from '../play/format.js'
 
-// The Stockfish level avatar: a piece or an emoji on the tier color, gold ring at Max.
 export default function LevelIcon({ e, emoji }) {
   const t = tier(e),
     style = { background: t.c }

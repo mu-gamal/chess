@@ -43,7 +43,6 @@ export default function makeGames(C) {
           ? '1/2-1/2'
           : '*'
 
-  // A date as PGN writes it: YYYY.MM.DD.
   const pgnDate = (t) => {
     const d = new Date(t)
     return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`

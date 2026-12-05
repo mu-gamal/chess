@@ -62,7 +62,6 @@ function Graph({ api, a, n }) {
     )
   }
 
-  // Place the tooltip over the hovered point, inside the card.
   useLayoutEffect(() => {
     const T = tip.current
     if (hov == null || !n) return
@@ -130,7 +129,6 @@ function Graph({ api, a, n }) {
   )
 }
 
-// The model's answer: **bold** parts and line breaks.
 function ExText({ t }) {
   return t.split(/\n+/).map((line, i) => (
     <Fragment key={i}>

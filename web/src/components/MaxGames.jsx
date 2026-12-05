@@ -5,7 +5,6 @@ import { useVer, resOf, DelBtn } from './saved.jsx'
 
 const RES = { w: 'Win', l: 'Loss', d: 'Draw', u: 'Unfinished' }
 
-// 4 December 2026
 const fullDay = (t) => {
   const d = new Date(t)
   return `${d.getDate()} ${d.toLocaleString('en', { month: 'long' })} ${d.getFullYear()}`
@@ -49,7 +48,6 @@ export default function MaxGames({ api }) {
             if (e.target.closest('input, button')) return
             if (ask !== null) return setAsk(null)
 
-            // The row opens the game; the collapse move opens it at that move.
             const r = e.target.closest('[data-gid]'),
               m = e.target.closest('[data-ply]')
 

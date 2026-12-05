@@ -3,7 +3,6 @@
 
 const NAME = 'chess-crack'
 
-// Play games and Engine games; both sync to GitHub.
 export const LISTS = ['cc_games', 'cc_eng_games']
 
 let db = null
@@ -55,7 +54,6 @@ function mark(keys) {
 
 const changed = (k, ids) => mark(ids.map((id) => k + '|' + bucketOf(k, id)))
 
-// Called when a synced game changes.
 export const onGames = (f) => {
   subs.add(f)
   return () => subs.delete(f)
@@ -150,7 +148,6 @@ export function putGroups(k, a, quiet) {
   return w
 }
 
-// One sync file's games, analysis included, newest first.
 export async function bucketGames(k, m) {
   const L = (lists[k] || []).filter((g) => bucketOf(k, g.id) === m)
   if (!db) return L
@@ -210,7 +207,6 @@ async function fromLocal() {
     if (b !== null) kv[k + '_b'] = J(b, [])
     if (del !== null) kv[k + '_del'] = dl
 
-    // The next sync sends these games too.
     if (a.length)
       changed(
         k,

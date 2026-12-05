@@ -1,4 +1,3 @@
-// Move quality icons (book, best, brilliant…), drawn as JSX.
 import { MARK } from '../play/badges.js'
 
 const ICONS = {

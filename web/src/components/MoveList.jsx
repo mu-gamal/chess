@@ -132,7 +132,6 @@ export default function MoveList({ api }) {
     if (api.E) return bindTip(mv.current)
   }, [api])
 
-  // Keep the current move in view, or follow the last move.
   useLayoutEffect(() => {
     const el = mv.current,
       cur = el.querySelector('.cur')

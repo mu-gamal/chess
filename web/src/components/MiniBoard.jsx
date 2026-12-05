@@ -60,7 +60,6 @@ export function MiniBoard({ fen, flip }) {
   )
 }
 
-// A position that opens on Chess.com, with its result under it.
 export function ExCell({ fen, flip }) {
   if (flip === undefined) flip = fen.split(' ')[1] === 'b'
   const e = EVALS[fen] || {}

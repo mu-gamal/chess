@@ -41,7 +41,6 @@ export function rich(s) {
   }
   if (at < s.length) top().kids.push(s.slice(at))
 
-  // Close anything left open.
   while (stack.length > 1) {
     const n = stack.pop()
     top().kids.push(createElement(n.tag, n.props, ...n.kids))
