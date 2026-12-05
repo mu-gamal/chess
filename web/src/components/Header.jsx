@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import PIECES from '../data/pieces.js'
 import startSync from '../sync.js'
+import SyncButton from './SyncButton.jsx'
 
 const toggleTheme = () => {
   const d = document.documentElement,
@@ -32,6 +33,7 @@ export default function Header() {
           <b>That's me</b>
         </span>
       </h1>
+      <SyncButton />
       <button
         className="themebtn"
         id="themeBtn"

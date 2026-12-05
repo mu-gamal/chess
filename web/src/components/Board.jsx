@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { arrowGeo } from '../play/arrows.js'
-import { badge } from '../play/badges.js'
+import Badge from './Badge.jsx'
 import { winp } from '../play/analysis.js'
 import { useVer } from './saved.jsx'
 
@@ -54,10 +54,9 @@ function Square({ q, ver }) {
       )}
       {q.dest && <span className={q.dest}></span>}
       {q.bc && (
-        <span
-          className="sqb"
-          dangerouslySetInnerHTML={{ __html: badge(q.bc) }}
-        ></span>
+        <span className="sqb">
+          <Badge c={q.bc} />
+        </span>
       )}
       {q.mate && MATE}
       {q.rk && <span className="crd rk">{q.rk}</span>}

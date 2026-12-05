@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react'
 import OPENINGS from '../data/openings.js'
 import { fmtT } from '../play/format.js'
-import { badge } from '../play/badges.js'
+import Badge from './Badge.jsx'
 import { bindTip } from '../play/tip.js'
 import { useVer } from './saved.jsx'
 
@@ -62,10 +62,7 @@ function Cell({ api, h, j }) {
       data-tip={wy != null ? api.whyText(wy, st.wo) : undefined}
       onClick={() => api.go(j + 1)}
     >
-      <span
-        className="cbs"
-        dangerouslySetInnerHTML={{ __html: SHOWN.has(c) ? badge(c) : '' }}
-      ></span>
+      <span className="cbs">{SHOWN.has(c) && <Badge c={c} />}</span>
       <span className={'mvx' + (st.cv < 0 && st.view === j + 1 ? ' cur' : '')}>
         {isFig && <span className="fig">{GL[m.color][m.piece]}</span>}
         {isFig ? m.san.slice(1) : m.san}

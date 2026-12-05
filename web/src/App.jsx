@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import LOG from './data/log.js'
-import { buildLog } from './data/render.js'
+import { makeTraining } from './data/training.js'
 import Header from './components/Header.jsx'
 import TabBar from './components/TabBar.jsx'
 import TrainingTab from './components/TrainingTab.jsx'
@@ -17,7 +17,7 @@ const firstTab = () => {
 }
 
 export default function App() {
-  const log = useMemo(() => buildLog(LOG), [])
+  const T = useMemo(() => makeTraining(LOG), [])
   const [tab, setTab] = useState(firstTab)
 
   useEffect(() => {
@@ -49,9 +49,9 @@ export default function App() {
     <div className="wrap">
       <Header />
       <div id="app">
-        <TabBar tab={tab} onTab={setTab} progress={log.progress} />
-        <TrainingTab on={tab === 'training'} html={log.training} />
-        <ResearchTab on={tab === 'research'} html={log.research} />
+        <TabBar tab={tab} onTab={setTab} progress={T.progress} />
+        <TrainingTab on={tab === 'training'} L={LOG} T={T} />
+        <ResearchTab on={tab === 'research'} L={LOG} />
         <PlayTab t="play" on={tab === 'play'} storeKey="cc_games" />
         <PlayTab
           t="engine"

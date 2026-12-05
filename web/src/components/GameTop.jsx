@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { sfN, vsH, fmt } from '../play/format.js'
+import { sfN, fmt } from '../play/format.js'
+import LevelIcon, { Vs } from './LevelIcon.jsx'
 import { useVer } from './saved.jsx'
 
 const REDO =
@@ -113,23 +114,22 @@ export default function GameTop({ api }) {
   return (
     <>
       {!pm && st.mode === 'pgn' && st.vs && !st.analyzing ? (
-        <div
-          className="pl-status"
-          id="plStatus"
-          dangerouslySetInnerHTML={{ __html: vsH(st.vs.w, st.vs.b) }}
-        ></div>
+        <div className="pl-status" id="plStatus">
+          <Vs w={st.vs.w} b={st.vs.b} />
+        </div>
       ) : (
         <div className="pl-status" id="plStatus">
           {statusText(api)}
         </div>
       )}
-      <span
-        className="pl-lvl"
-        id="plLvl"
-        dangerouslySetInnerHTML={{
-          __html: pm ? `${api.eAv(e)}<b>${sfN(e)}</b>` : '',
-        }}
-      ></span>
+      <span className="pl-lvl" id="plLvl">
+        {pm && (
+          <>
+            <LevelIcon e={e} emoji={api.SET.icons === 'emoji'} />
+            <b>{sfN(e)}</b>
+          </>
+        )}
+      </span>
       <button
         className="pl-btn pl-ico"
         id="plAnalyze"

@@ -20,7 +20,7 @@ import {
   xSum,
 } from './explain.js'
 import { createSound } from './sound.js'
-import { lineF, MAXE, sfN, tier, rtR, packWhy, addRt, f2 } from './format.js'
+import { lineF, MAXE, sfN, rtR, packWhy, addRt, f2 } from './format.js'
 import { MARK } from './badges.js'
 
 const BASE = import.meta.env.BASE_URL,
@@ -756,13 +756,6 @@ const mountPlay = (rootId, gk, E) => {
 
     st.elo = g ? Math.min(MAXE, g.elo + 100) : 1000
     st.bestWin = g ? g.elo : 0
-  }
-
-  const eAv = (e) => {
-    const t = tier(e)
-    return SET.icons === 'emoji'
-      ? `<span class="eav emo" style="background:${t.c}${e >= MAXE ? ';box-shadow:0 0 0 1.5px #d4a843' : ''}" title="${t.n}">${t.e}</span>`
-      : `<span class="eav" style="background:${t.c}${e >= MAXE ? ';box-shadow:0 0 0 1.5px #d4a843' : ''}" title="${t.n}"><img src="${PIECES[t.p]}" alt=""></span>`
   }
 
   const loadB = () => {
@@ -2714,7 +2707,6 @@ ${F.join('\n')}`
     },
     loadGames,
     loadB,
-    eAv,
     analyzingId: () => (st.analyzing ? st.gid : null),
     open: (id, ply) => {
       openSaved(id)

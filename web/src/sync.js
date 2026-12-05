@@ -1,5 +1,3 @@
-let startSync = () => {}
-
 const KEYS = ['cc_games', 'cc_games_del', 'cc_daily', 'cc_play', 'cc_theme']
 const FILE = 'chess-crack-sync.json'
 
@@ -263,88 +261,58 @@ const t12 = (ts) =>
     minute: '2-digit',
   })
 
+const subs = new Set()
+
 function setState(s) {
   state = s
-  const b = document.getElementById('syncBtn')
-  if (!b) return
-  b.dataset.s = s
-
-  b.title =
-    s === 'ok'
-      ? 'Synced ' + t12(last)
-      : s === 'busy'
-        ? 'Syncing…'
-        : s === 'err'
-          ? errMsg
-          : 'Sync off'
-
-  renderPop()
+  subs.forEach((f) => f())
 }
 
-function renderPop() {
-  const p = document.getElementById('syncPop')
-  if (!p || !p.classList.contains('on')) return
-  if (!tok()) {
-    p.innerHTML = `<div class="sp-t">Sync</div><div class="sp-s">Paste a GitHub token with Gists read & write</div><input class="pl-in" id="spTok" type="password" placeholder="github_pat_…" spellcheck="false"><div class="pl-err" id="spErr"></div><button class="pl-btn main" id="spGo">Connect</button>`
-    return
-  }
-  p.innerHTML = `<div class="sp-t">Sync</div><div class="sp-s ${state}">${state === 'ok' ? 'Synced at ' + t12(last) : state === 'busy' ? 'Syncing…' : state === 'err' ? errMsg : ''}</div><div class="sp-row"><button class="pl-btn" id="spNow">Sync now</button><button class="pl-btn" id="spOff">Disconnect</button></div>`
-}
+// For the sync button: a snapshot that changes whenever the state does.
+let snap = null
 
-function ui() {
-  const th = document.getElementById('themeBtn')
-  if (!th) return
-  const w = document.createElement('div')
-  w.className = 'syncw'
-  w.innerHTML = `<button class="themebtn syncbtn" id="syncBtn" data-s="off" title="Sync off"><svg viewBox="0 0 24 24"><path d="M6.5 19a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 17.7 8.6 5.2 5.2 0 0 1 17.5 19z"/></svg><i></i></button><div class="sync-pop" id="syncPop"></div>`
-  th.parentNode.insertBefore(w, th)
-  const p = w.querySelector('#syncPop')
-
-  w.querySelector('#syncBtn').addEventListener('click', (e) => {
-    e.stopPropagation()
-    p.classList.toggle('on')
-    renderPop()
-  })
-
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (!e.target.closest('.syncw')) p.classList.remove('on')
-    },
-    true,
+export const syncSnap = () => {
+  if (
+    !snap ||
+    snap.state !== state ||
+    snap.last !== last ||
+    snap.errMsg !== errMsg ||
+    snap.on !== !!tok()
   )
-
-  p.addEventListener('click', async (e) => {
-    const id = e.target.id
-    if (id === 'spGo') {
-      const v = document.getElementById('spTok').value.trim()
-      if (!v) return
-      put('cc_sync_token', v)
-      LS.removeItem('cc_sync_gist')
-      try {
-        await api('/user')
-      } catch (er) {
-        LS.removeItem('cc_sync_token')
-        document.getElementById('spErr').textContent = er.message
-        return
-      }
-      renderPop()
-      sync(true)
-    } else if (id === 'spNow') sync(false)
-    else if (id === 'spOff') {
-      LS.removeItem('cc_sync_token')
-      LS.removeItem('cc_sync_gist')
-      setState('off')
-      renderPop()
-    }
-  })
-
-  setState(tok() ? 'busy' : 'off')
+    snap = { state, last, errMsg, on: !!tok() }
+  return snap
 }
 
-startSync = () => {
-  ui()
+export const syncSub = (f) => {
+  subs.add(f)
+  return () => subs.delete(f)
+}
+
+export const syncTime = t12
+
+// Saves the token if GitHub accepts it, then syncs; throws the error otherwise.
+export async function connect(v) {
+  put('cc_sync_token', v)
+  LS.removeItem('cc_sync_gist')
+  try {
+    await api('/user')
+  } catch (er) {
+    LS.removeItem('cc_sync_token')
+    throw er
+  }
+  setState(state)
   sync(true)
 }
 
-export default () => startSync()
+export const syncNow = () => sync(false)
+
+export function disconnect() {
+  LS.removeItem('cc_sync_token')
+  LS.removeItem('cc_sync_gist')
+  setState('off')
+}
+
+export default function startSync() {
+  setState(tok() ? 'busy' : 'off')
+  sync(true)
+}

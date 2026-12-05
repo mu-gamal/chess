@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { MAXE, sfN, vsH, fmtDur, perfOf, addRt } from '../play/format.js'
+import { MAXE, sfN, fmtDur, perfOf, addRt } from '../play/format.js'
+import LevelIcon, { Vs } from './LevelIcon.jsx'
 import { useVer, dayOf, resOf, movesTxt, DelBtn } from './saved.jsx'
 
 const LIM = 20
@@ -28,13 +29,17 @@ const S = ({ k, v }) => (
 
 const pad = (v) => String(v).padStart(2, '0')
 
-const players = (g, eAv) => {
-  if (g.kind === 'pgn') return vsH(g.white, g.black)
-  const sf = `${eAv(g.elo)}Stockfish (${sfN(g.elo)})`
+function Players({ g, emoji }) {
+  if (g.kind === 'pgn') return <Vs w={g.white} b={g.black} />
 
-  return g.user === 'w'
-    ? `<span class="pw">You</span> vs <span class="pb">${sf}</span>`
-    : `<span class="pw">${sf}</span> vs <span class="pb">You</span>`
+  const sf = (
+    <>
+      <LevelIcon e={g.elo} emoji={emoji} />
+      Stockfish ({sfN(g.elo)})
+    </>
+  )
+
+  return g.user === 'w' ? <Vs w="You" b={sf} /> : <Vs w={sf} b="You" />
 }
 
 function Row({ g, n, api, ask, setAsk }) {
@@ -54,12 +59,9 @@ function Row({ g, n, api, ask, setAsk }) {
     <div className="pl-gi" data-gid={g.id}>
       {n ? <span className="gnum">{n}</span> : null}
       <span className={g.kind === 'pgn' ? 'gr gr-p' : 'gr r-' + r}>{rs}</span>
-      <span
-        className="gm"
-        dangerouslySetInnerHTML={{
-          __html: `${players(g, api.eAv)} · ${movesTxt(g)}`,
-        }}
-      ></span>
+      <span className="gm">
+        <Players g={g} emoji={api.SET.icons === 'emoji'} /> · {movesTxt(g)}
+      </span>
       {g.kind !== 'pgn' && E && reason(g)}
       {(g.kind === 'pgn' || E) && g.think != null && (
         <span className="gt">{g.think}s</span>

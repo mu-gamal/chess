@@ -38,9 +38,6 @@ export const esc = (s) =>
 export const MAXE = 3200,
   sfN = (e) => (e >= MAXE ? 'Max' : e)
 
-export const vsH = (w, b) =>
-  `<span class="pw">${esc(w)}</span> vs <span class="pb">${esc(b)}</span>`
-
 export const tier = (e) =>
   e >= MAXE
     ? { n: 'GOD', p: 'K', e: '🤖', c: '#16140f' }

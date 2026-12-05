@@ -1,5 +1,6 @@
 import { sfN, tier } from '../play/format.js'
 import { useVer } from './saved.jsx'
+import LevelIcon from './LevelIcon.jsx'
 
 const COLORS = [
   ['w', 'White'],
@@ -35,12 +36,10 @@ function EloTag({ api }) {
 
   return (
     <span className="pl-evr">
-      <span
-        id="plAv"
-        dangerouslySetInnerHTML={{
-          __html: `${api.eAv(e)}<span class="eavn">${tier(e).n}</span>`,
-        }}
-      ></span>
+      <span id="plAv">
+        <LevelIcon e={e} emoji={api.SET.icons === 'emoji'} />
+        <span className="eavn">{tier(e).n}</span>
+      </span>
       <span id="plElo">{sfN(e)}</span>
     </span>
   )

@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { winp, gameAcc } from '../play/analysis.js'
-import { sfN, fmtEv, FIG, esc } from '../play/format.js'
-import { badge, MARK } from '../play/badges.js'
+import { sfN, fmtEv, FIG } from '../play/format.js'
+import { MARK } from '../play/badges.js'
+import Badge from './Badge.jsx'
 import { useVer } from './saved.jsx'
 
 const W = 300,
@@ -116,15 +117,29 @@ function Graph({ api, a, n }) {
         className={'pl-tip' + (hov != null ? ' on' : '')}
         id="plTip"
         ref={tip}
-        dangerouslySetInnerHTML={{
-          __html:
-            hov == null
-              ? ''
-              : `${hov && c ? badge(c) : ''}<b>${mv}</b><span class="tpe">${evs(a[hov])}</span>`,
-        }}
-      ></div>
+      >
+        {hov != null && (
+          <>
+            {hov > 0 && c && <Badge c={c} />}
+            <b>{mv}</b>
+            <span className="tpe">{evs(a[hov])}</span>
+          </>
+        )}
+      </div>
     </>
   )
+}
+
+// The model's answer: **bold** parts and line breaks.
+function ExText({ t }) {
+  return t.split(/\n+/).map((line, i) => (
+    <Fragment key={i}>
+      {i > 0 && <br />}
+      {line
+        .split(/\*\*(.+?)\*\*/g)
+        .map((p, j) => (j % 2 ? <b key={j}>{p}</b> : p))}
+    </Fragment>
+  ))
 }
 
 function Explain({ api }) {
@@ -209,14 +224,9 @@ function Explain({ api }) {
 
     if (open)
       body = (
-        <div
-          className="ex-t"
-          dangerouslySetInnerHTML={{
-            __html: esc(r.text)
-              .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-              .replace(/\n+/g, '<br>'),
-          }}
-        ></div>
+        <div className="ex-t">
+          <ExText t={r.text} />
+        </div>
       )
   }
 
@@ -355,10 +365,7 @@ export default function AnalCard({ api }) {
         <div className="pl-best" id="plBest">
           {i > 0 && c && (
             <>
-              <span
-                style={{ display: 'contents' }}
-                dangerouslySetInnerHTML={{ __html: badge(c) }}
-              ></span>
+              <Badge c={c} />
               <span className={c}>{MARK[c][1]}</span>
               {!cand.length && !TOP.has(c) && bm && (
                 <>
