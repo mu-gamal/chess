@@ -107,7 +107,7 @@ export default function SetupCards({ api }) {
               id="plGames"
               type="number"
               min="1"
-              max="500"
+              max="1000"
               defaultValue="200"
             />
           </div>

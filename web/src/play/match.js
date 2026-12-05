@@ -28,7 +28,7 @@ export default function makeMatch(C) {
 
     st.match = {
       id: Date.now(),
-      n: Math.max(1, Math.min(500, +$('plGames').value || 1)),
+      n: Math.max(1, Math.min(1000, +$('plGames').value || 1)),
       played: 0,
       w: 0,
       d: 0,
