@@ -278,6 +278,11 @@ export default function makeMatch(C) {
         } else if (g.isStalemate()) msg = 'Draw by stalemate'
         else if (g.isThreefoldRepetition()) msg = 'Draw by repetition'
         else if (g.isInsufficientMaterial()) msg = 'Draw, insufficient material'
+        else if (!g.isDrawByFiftyMoves())
+          msg =
+            g.history().length >= 1000
+              ? 'Draw, move limit reached'
+              : 'Draw, engine returned no move'
 
         const id = (lastGid = Math.max(Date.now(), lastGid + 1))
 

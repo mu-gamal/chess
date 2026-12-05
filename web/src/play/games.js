@@ -43,10 +43,15 @@ export default function makeGames(C) {
           ? '1/2-1/2'
           : '*'
 
+  // A date as PGN writes it: YYYY.MM.DD.
+  const pgnDate = (t) => {
+    const d = new Date(t)
+    return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
+  }
+
   function buildPgn() {
     const h = hist(),
-      d = new Date(),
-      dt = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
+      dt = pgnDate(Date.now())
 
     const hd =
       st.mode === 'play'
@@ -351,7 +356,14 @@ export default function makeGames(C) {
       st.flip = false
       st.title = `${r.white} vs ${r.black}`
       st.vs = { w: r.white, b: r.black }
-      st.hd = { White: r.white, Black: r.black, Result: r.res }
+
+      st.hd = {
+        White: r.white,
+        Black: r.black,
+        Result: r.res,
+        Date: pgnDate(r.date),
+      }
+
       st.over = r.res !== '*' ? r.res : 'Imported game'
     } else {
       st.title = `You vs Stockfish (${sfN(r.elo)})`
@@ -365,6 +377,7 @@ export default function makeGames(C) {
         White: r.user === 'w' ? 'You' : `Stockfish (${sfN(r.elo)})`,
         Black: r.user === 'b' ? 'You' : `Stockfish (${sfN(r.elo)})`,
         Result: r.res,
+        Date: pgnDate(r.date),
       }
 
       st.over = r.msg || r.res

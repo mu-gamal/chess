@@ -289,6 +289,8 @@ const mountPlay = (rootId, gk, E) => {
 
     return {
       sqs,
+      // Pieces are drawn again only when the shown position or the side changes.
+      pk: g.fen() + (st.flip ? ' f' : ''),
       arrows: st.hov ? [st.hov] : [...(au ? [au] : []), ...st.arrows],
       pv: st.arPv,
     }

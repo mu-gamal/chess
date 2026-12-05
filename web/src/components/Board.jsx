@@ -38,14 +38,14 @@ function Arrows({ list, flip, pv }) {
   )
 }
 
-function Square({ q, ver }) {
+function Square({ q, pk }) {
   return (
     <div className={q.cls} data-sq={q.s}>
       {q.mark && <span className={'mkq ' + q.mark}></span>}
       {q.pc && (
-        // A new img on every render, as before, so a move animation never leaves styles behind.
+        // A new img for every new position, so a move animation never leaves styles behind; the clock ticks do not touch it.
         <img
-          key={ver}
+          key={pk}
           className={'pc' + (q.ghost ? ' ghosted' : '')}
           draggable="false"
           src={q.pc}
@@ -66,8 +66,9 @@ function Square({ q, ver }) {
 }
 
 export default function Board({ api }) {
-  const ver = useVer(api),
-    v = api.boardView(),
+  useVer(api)
+
+  const v = api.boardView(),
     st = api.st
 
   // Slide the moved piece from its old square.
@@ -96,7 +97,7 @@ export default function Board({ api }) {
   return (
     <>
       {v.sqs.map((q) => (
-        <Square key={q.s} q={q} ver={ver} />
+        <Square key={q.s} q={q} pk={v.pk} />
       ))}
       <Arrows list={v.arrows} flip={st.flip} />
       {v.pv && <Arrows list={[v.pv]} flip={st.flip} pv />}
