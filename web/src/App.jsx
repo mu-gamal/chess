@@ -3,9 +3,9 @@ import LOG from './data/log.js'
 import { buildLog } from './data/render.js'
 import Header from './components/Header.jsx'
 import TabBar from './components/TabBar.jsx'
-import TrainingTab from './tabs/TrainingTab.jsx'
-import ResearchTab from './tabs/ResearchTab.jsx'
-import PlayTab from './tabs/PlayTab.jsx'
+import TrainingTab from './components/TrainingTab.jsx'
+import ResearchTab from './components/ResearchTab.jsx'
+import PlayTab from './components/PlayTab.jsx'
 
 const firstTab = () => {
   let t = 'training'
