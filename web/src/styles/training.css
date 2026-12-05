@@ -349,17 +349,3 @@ h1 {
   vertical-align: middle;
   transform: rotate(45deg);
 }
-.daily span {
-  cursor: pointer;
-  user-select: none;
-}
-.daily span.done {
-  border-color: #4caf7a;
-  color: var(--text);
-}
-.daily span.done::after {
-  content: '✓';
-  color: #4caf7a;
-  font-weight: 800;
-  margin-left: 6px;
-}

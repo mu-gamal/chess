@@ -1,104 +1,46 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext } from 'react'
 import PIECES from '../data/pieces.js'
 import { itemName } from '../data/training.js'
 import { MiniBoard, ExCell } from './MiniBoard.jsx'
 import Rich, { rich } from './Rich.jsx'
 
-const today = () => {
-  const t = new Date()
-  return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`
-}
-
-function loadDaily() {
-  try {
-    const o = JSON.parse(localStorage.getItem('cc_daily') || '{}')
-    return o.day === today() ? o.done || {} : {}
-  } catch (e) {
-    return {}
-  }
-}
-
-function Tick({ i, cls = '', done, tick, children }) {
+function Goal({ k, from, to }) {
   return (
-    <span
-      className={(cls + (done[i] ? ' done' : '')).trim() || undefined}
-      onClick={() => tick(i)}
-    >
-      {children}
-    </span>
-  )
-}
-
-function Goal({ i, k, from, to, done, tick }) {
-  return (
-    <Tick i={i} cls="gs" done={done} tick={tick}>
+    <span className="gs">
       {k && <em>{k}</em>}
       {from}
       <i>→</i>
       <strong>{to}</strong>
-    </Tick>
+    </span>
   )
 }
 
-// Goals and the daily list. Every span can be ticked for today (cc_daily); its number is its place among all spans here.
+// Goals and the daily list: shown for reference only.
 function Daily() {
-  const [done, setDone] = useState(loadDaily)
-
-  const tick = (i) => {
-    setDone((d) => {
-      const n = { ...d }
-      if (n[i]) delete n[i]
-      else n[i] = true
-      try {
-        localStorage.setItem(
-          'cc_daily',
-          JSON.stringify({ day: today(), done: n }),
-        )
-      } catch (e) {}
-      return n
-    })
-  }
-
-  const dt = { done, tick }
-
   return (
     <>
       <div className="daily goals">
         <b>Goals</b>
-        <Tick {...dt} i={0} cls="gnext">
-          <Goal {...dt} i={1} from="1 Oct 2026" to="1 Oct 2027" />
+        <span className="gnext">
+          <Goal from="1 Oct 2026" to="1 Oct 2027" />
           <u></u>
-          <Goal {...dt} i={2} k="FIDE" from="0" to="1800" />
+          <Goal k="FIDE" from="0" to="1800" />
           <u></u>
-          <Goal {...dt} i={3} k="Online" from="1600" to="2600" />
-        </Tick>
+          <Goal k="Online" from="1600" to="2600" />
+        </span>
       </div>
       <div className="daily goals">
         <b>Big goals</b>
-        <Tick {...dt} i={4}>
-          World #1
-        </Tick>
-        <Tick {...dt} i={5}>
-          Beat the engine
-        </Tick>
-        <Tick {...dt} i={6}>
-          Solve chess
-        </Tick>
+        <span>World #1</span>
+        <span>Beat the engine</span>
+        <span>Solve chess</span>
       </div>
       <div className="daily">
         <b>Daily</b>
-        <Tick {...dt} i={7}>
-          3 rapid games (10+5 or 15+10)
-        </Tick>
-        <Tick {...dt} i={8}>
-          Analyze at least 1 of them
-        </Tick>
-        <Tick {...dt} i={9}>
-          10 puzzles minimum
-        </Tick>
-        <Tick {...dt} i={10}>
-          2 items from Training
-        </Tick>
+        <span>3 rapid games (10+5 or 15+10)</span>
+        <span>Analyze at least 1 of them</span>
+        <span>10 puzzles minimum</span>
+        <span>2 items from Training</span>
       </div>
     </>
   )

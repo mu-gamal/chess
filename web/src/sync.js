@@ -13,7 +13,7 @@ import {
 } from './db.js'
 
 // Settings kept in localStorage. Games sync from IndexedDB: a Gist file per month of Play games, per ten days of Engine games, and one for match groups.
-const KEYS = ['cc_daily', 'cc_play', 'cc_theme']
+const KEYS = ['cc_play', 'cc_theme']
 
 const FILE = 'chess-crack-sync.json',
   TAG = { cc_games: 'games', cc_eng_games: 'eng' },
@@ -448,7 +448,6 @@ async function sync(first) {
 function schedule(ms = 2000) {
   if (!tok()) return
   clearTimeout(timer)
-  setState('busy')
   timer = setTimeout(() => sync(false), ms)
 }
 
