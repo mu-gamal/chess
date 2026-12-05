@@ -982,6 +982,23 @@ const mountPlay = (rootId, gk, E) => {
     applied(mv)
   }
 
+  // On time out the opponent wins only if it can still mate: not with a lone king, and not with one knight or bishop against a lone king.
+  const canMate = (w) => {
+    const n = { w: [], b: [] }
+
+    st.game.board().forEach((r) =>
+      r.forEach((p) => {
+        if (p && p.type !== 'k') n[p.color].push(p.type)
+      }),
+    )
+
+    const me = n[w],
+      op = n[w === 'w' ? 'b' : 'w']
+
+    if (!me.length) return false
+    return !(me.length === 1 && 'nb'.includes(me[0]) && !op.length)
+  }
+
   let tickT = performance.now()
 
   setInterval(() => {
@@ -998,7 +1015,15 @@ const mountPlay = (rootId, gk, E) => {
     if (c === st.user && pc >= 10000 && st.clock[c] < 10000) sfx('time')
     if (st.clock[c] <= 0) {
       st.clock[c] = 0
-      finish(c === st.user ? 'Time out, engine wins' : 'Time out, you win')
+
+      finish(
+        canMate(c === 'w' ? 'b' : 'w')
+          ? c === st.user
+            ? 'Time out, engine wins'
+            : 'Time out, you win'
+          : 'Draw, time out with insufficient material',
+      )
+
       return
     }
     bump()
@@ -1291,6 +1316,8 @@ const mountPlay = (rootId, gk, E) => {
       bump()
     },
     clearAll: () => {
+      // A running match stops first, so it does not bring its group back.
+      if (st.match && st.match.on) st.match.par ? stopMatch() : again()
       dropIds(loadGames().map((g) => g.id))
       saveB([])
       bump()

@@ -280,9 +280,7 @@ const save = () => {
 }
 
 const MATE = 1e6,
-  QD = 4,
-  EXT_PLIES = 6,
-  EXT_NODES = 5000
+  QD = 4
 
 // Phase: endgame when the pieces on the board (kings and pawns included) are at most PH.end, else general only.
 const phaseOf = (g) => {
@@ -299,19 +297,13 @@ const evaluate = (g, ctx) => {
   let s = 0
   const parts = []
   for (const r of RULES) {
-    if (r.fixed || r.kind || !act(r, ctx)) continue
+    if (r.fixed || !act(r, ctx)) continue
     const t0 = PROF ? performance.now() : 0
     const v = r.fn(g, ctx) * r.weight
     if (PROF) PROF[r.id] = (PROF[r.id] || 0) + performance.now() - t0
     s += v
     parts.push({ name: r.name, v, id: r.id })
   }
-  for (const r of RULES)
-    if (r.kind === 'scale' && act(r, ctx) && r.test(g)) {
-      const v = s * (r.factor - 1)
-      s += v
-      parts.push({ name: r.name, v })
-    }
   return { s, parts }
 }
 
@@ -350,11 +342,7 @@ function best(g0, depth) {
     }
 
   let nodes = 0
-  const ctx = { me: g.turn(), ph: phaseOf(g), pro: { w: 0, b: 0 } }
-
-  g.history({ verbose: true }).forEach((m) => {
-    if (m.promotion) ctx.pro[m.color]++
-  })
+  const ctx = { me: g.turn(), ph: phaseOf(g) }
 
   const stat = (g) => (g.turn() === 'w' ? 1 : -1) * evaluate(g, ctx).s
 
@@ -367,42 +355,27 @@ function best(g0, depth) {
     for (const m of ord(
       g.moves({ verbose: true }).filter((m) => m.captured || m.promotion),
     )) {
-      if (m.promotion) ctx.pro[m.color]++
       g.move(mv(m))
       const v = -q(g, -b, -a, d - 1)
       g.undo()
-      if (m.promotion) ctx.pro[m.color]--
       if (v >= b) return v
       if (v > a) a = v
     }
     return a
   }
 
-  const extOn = RULES.some((r) => r.id === 'ext' && r.on)
-
-  function nm(g, d, a, b, ply, ext) {
+  function nm(g, d, a, b, ply) {
     nodes++
     const ms = g.moves({ verbose: true })
     if (!ms.length) return chk(g) ? -MATE + ply : 0
     if (g.isDraw()) return 0
 
-    // Extension: a check or a single legal reply does not consume depth (bounded by EXT_PLIES per line and EXT_NODES per move).
-    const e =
-      extOn &&
-      ext < EXT_PLIES &&
-      nodes < EXT_NODES &&
-      (ms.length === 1 || chk(g))
-        ? 1
-        : 0
-
-    if (d + e <= 0) return q(g, a, b, QD)
+    if (d <= 0) return q(g, a, b, QD)
     let bv = -Infinity
     for (const m of ord(ms)) {
-      if (m.promotion) ctx.pro[m.color]++
       g.move(mv(m))
-      const v = -nm(g, d - 1 + e, -b, -a, ply + 1, ext + e)
+      const v = -nm(g, d - 1, -b, -a, ply + 1)
       g.undo()
-      if (m.promotion) ctx.pro[m.color]--
       if (v > bv) bv = v
       if (v > a) a = v
       if (a >= b) break
@@ -410,44 +383,15 @@ function best(g0, depth) {
     return bv
   }
 
-  let root = ord(g.moves({ verbose: true })),
-    excluded = 0
-
-  // Exclusion stage (root only): drop moves an active exclude rule rejects; if every move is rejected, keep the ones with the least damage.
-  const X = RULES.filter((r) => r.kind === 'exclude' && act(r, ctx))
-  if (X.length) {
-    const pres = X.map((r) => (r.pre ? r.pre(g, ctx.me) : null))
-
-    const loss = root.map((m) => {
-      g.move(mv(m))
-      let v = 0
-
-      X.forEach((r, i) => {
-        const t0 = performance.now()
-        v = Math.max(v, +r.test(g, ctx.me, pres[i]) || 0)
-        PROF[r.id] = (PROF[r.id] || 0) + performance.now() - t0
-      })
-
-      g.undo()
-      return v
-    })
-
-    const mn = Math.min(...loss),
-      keep = root.filter((m, i) => loss[i] === mn)
-
-    excluded += root.length - keep.length
-    root = keep
-  }
+  const root = ord(g.moves({ verbose: true }))
 
   let bm = null,
     a = -Infinity
 
   for (const m of root) {
-    if (m.promotion) ctx.pro[m.color]++
     g.move(mv(m))
-    const v = -nm(g, depth - 1, -Infinity, -a, 1, 0)
+    const v = -nm(g, depth - 1, -Infinity, -a, 1)
     g.undo()
-    if (m.promotion) ctx.pro[m.color]--
     if (!bm || v > a) {
       a = v
       bm = m
@@ -458,11 +402,9 @@ function best(g0, depth) {
     return null
   }
   const side = g.turn() === 'w' ? 1 : -1
-  if (bm.promotion) ctx.pro[bm.color]++
   g.move(mv(bm))
   const ev = evaluate(g, ctx)
   g.undo()
-  if (bm.promotion) ctx.pro[bm.color]--
   return done(
     {
       move: mv(bm),
@@ -471,7 +413,6 @@ function best(g0, depth) {
       mate: Math.abs(a) > MATE / 2,
       parts: ev.parts.map((p) => ({ name: p.name, id: p.id, v: p.v * side })),
       nodes,
-      excluded,
     },
     'eval',
   )
