@@ -17,10 +17,10 @@ root.innerHTML=`<div class="pl-left"><div class="pl-wrap" id="plWrap"><div class
 <div id="plSetup" class="pl-sec">
 ${E?"":`<div class="pl-card"><div class="pl-lbl">Play as</div><div class="seg" id="plColor"><button data-v="w">White</button><button data-v="r" class="on">Random</button><button data-v="b">Black</button></div></div>`}
 ${E?"":`<div class="pl-card"><div class="pl-lbl">Time control</div><div class="seg" id="plTc"><button data-v="none" class="on">No clock</button><button data-v="10+5">10+5</button><button data-v="15+10">15+10</button></div></div>`}
-${E?"":`<div class="pl-card"><div class="pl-lbl">Engine strength <span class="pl-evr"><span id="plAv"></span><span id="plElo">1000</span></span></div><input type="range" id="plStr" min="1000" max="3200" step="100" value="1000"><div class="pl-ticks"><span>1000</span><span class="pl-lw" id="plLw"></span><span>GOD</span></div></div>`}
+${E?"":`<div class="pl-card"><div class="pl-lbl">Engine strength <span class="pl-evr"><span id="plAv"></span><span id="plElo">1000</span></span></div><input type="range" id="plStr" min="1000" max="3200" step="100" value="1000"><div class="pl-ticks"><span>1000</span><span class="pl-lw" id="plLw"></span><span>Max</span></div></div>`}
 ${E?`<div class="pl-card" id="plSteps"><div class="pl-lbl"><div>Steps <span id="plRCnt" class="eng-mut"></span></div><div class="eng-clr" id="plClr"></div></div><div class="tscroll"><table class="eng-rules"><thead><tr><th>#</th><th>Step</th><th>Tier</th><th></th><th>On</th></tr></thead><tbody id="plRules"></tbody></table></div></div><div class="pl-card eng-m"><div class="pl-lbl">Match</div><div class="eng-row"><span>Play as</span><div class="seg" id="plColor"><button data-v="w">White</button><button data-v="r" class="on">Random</button><button data-v="b">Black</button></div></div><div class="eng-str"><div class="eng-row"><span>Stockfish strength</span><span class="pl-evr"><span id="plAv"></span><span id="plElo">1000</span></span></div><input type="range" id="plStr" min="1000" max="3100" step="100" value="1000"><div class="pl-ticks"><span>1000</span><span class="pl-lw" id="plLw"></span><span>3100</span></div></div><div class="eng-rr"><div class="eng-row"><span>Games</span><input class="pl-in" id="plGames" type="number" min="1" max="500" value="200"></div><div class="eng-row"><span>Parallel</span><input class="pl-in" id="plPar" type="number" min="1" max="10" value="10"></div></div><button class="pl-btn main" id="plNew">Start match</button></div>`:`<button class="pl-btn main" id="plNew">Start game</button>`}${E?`<div class="pl-card" id="plMatchS"></div>`:""}
 ${E?"":`<div class="pl-card" id="plAnaCard"><div class="pl-lbl">Analyze</div><textarea class="pl-in" id="plImp" rows="3" spellcheck="false" placeholder="Paste PGN or FEN"></textarea><div class="pl-err" id="plImpErr"></div><button class="pl-btn" id="plImpGo">Analyze</button></div>`}
-${E?"":`<div class="pl-card" id="plMax"><div class="pl-lbl"><div>GOD games <span id="plMCnt"></span></div></div><div class="pl-glist" id="plMList"></div></div>`}
+${E?"":`<div class="pl-card" id="plMax"><div class="pl-lbl"><div>Max games <span id="plMCnt"></span></div></div><div class="pl-glist" id="plMList"></div><datalist id="plMDl"></datalist></div>`}
 <div class="pl-card" id="plSaved"><div class="pl-lbl"><div>Saved games <span id="plGCnt"></span></div>${E?`<div class="eng-clr" id="plGClr"></div>`:""}</div><div class="pl-glist" id="plGList"></div></div>
 </div>
 <div id="plGame" class="pl-sec">
@@ -268,12 +268,12 @@ function storeImport(){
 }
 function setLastWin(){if(E){try{const v=+localStorage.getItem("cc_eng_elo");if(v>=1000&&v<=3100){st.elo=v;$("plStr").value=v;$("plElo").textContent=v;updAv()}}catch(e){}return}const g=loadGames().filter(g=>!g.kind&&g.elo&&g.res===(g.user==="w"?"1-0":"0-1")).sort((a,b)=>b.elo-a.elo)[0],e=g?Math.min(MAXE,g.elo+100):1000;st.elo=e;$("plStr").value=e;$("plElo").textContent=sfN(e);updAv();$("plLw").textContent=g?`Best win: ${g.elo}`:""}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
-// GOD = Stockfish at full strength (no Elo limit), 5 seconds a move without a clock.
-const MAXE=3200,sfN=e=>e>=MAXE?"GOD":e;
+// Max = Stockfish at full strength (no Elo limit), 5 seconds a move without a clock. Its strength tier is GOD.
+const MAXE=3200,sfN=e=>e>=MAXE?"Max":e;
 const vsH=(w,b)=>`<span class="pw">${esc(w)}</span> vs <span class="pb">${esc(b)}</span>`;
 const tier=e=>e>=MAXE?{n:"GOD",p:"K",e:"🤖",c:"#16140f"}:e<1400?{n:"Rookie",p:"P",e:"🙂",c:"#5a9e4b"}:e<1800?{n:"Intermediate",p:"N",e:"😄",c:"#3f7fc4"}:e<2300?{n:"Advanced",p:"R",e:"😏",c:"#8a5cc7"}:{n:"Beast",p:"Q",e:"😈",c:"#d0453a"};
 const eAv=e=>{const t=tier(e);return SET.icons==="emoji"?`<span class="eav emo" style="background:${t.c}${e>=MAXE?";box-shadow:0 0 0 1.5px #d4a843":""}" title="${t.n}">${t.e}</span>`:`<span class="eav" style="background:${t.c}${e>=MAXE?";box-shadow:0 0 0 1.5px #d4a843":""}" title="${t.n}"><img src="${PIECES[t.p]}" alt=""></span>`};
-function updAv(){const e=st.elo;$("plAv").innerHTML=`${eAv(e)}${e>=MAXE?"":`<span class="eavn">${tier(e).n}</span>`}`}
+function updAv(){const e=st.elo;$("plAv").innerHTML=`${eAv(e)}<span class="eavn">${tier(e).n}</span>`}
 let clrAsk=false,bdAsk=null;const openB=new Set();
 const loadB=()=>{try{return JSON.parse(localStorage.getItem(gk+"_b")||"[]")}catch(e){return []}},saveB=a=>{try{localStorage.setItem(gk+"_b",JSON.stringify(a))}catch(e){}};
 const fmtDur=ms=>{const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return h?`${h}h ${m}m`:m?`${m}m ${r}s`:`${r}s`};
@@ -298,17 +298,22 @@ const rsn=g=>{const m=g.msg||"";const t=/repetition/.test(m)?"Repetition":/50-mo
 const gRow=(g,n)=>{if(g.kind==="pgn"){const d=new Date(g.date),rs=g.res==="1/2-1/2"?"½":g.res==="*"?"–":g.res;
       return `<div class="pl-gi" data-gid="${g.id}">${n?`<span class="gnum">${n}</span>`:""}<span class="gr gr-p">${rs}</span><span class="gm">${vsH(g.white,g.black)} · ${Math.ceil(g.moves.length/2)} move${Math.ceil(g.moves.length/2)===1?"":"s"}</span>${g.think!=null?`<span class="gt">${g.think}s</span>`:""}<span class="gd">${d.getDate()} ${d.toLocaleString("en",{month:"short"})}</span>${delAsk===g.id?`<span class="gq">Delete?</span><button class="pl-btn gy" data-yes="${g.id}">Delete</button><button class="pl-btn gn" data-no="1">Cancel</button>`:`<button class="gx" data-del="${g.id}" title="Delete">×</button>`}</div>`}
     const win=g.res===(g.user==="w"?"1-0":"0-1"),r=g.res==="1/2-1/2"?"d":g.res==="*"?"u":win?"w":"l";const d=new Date(g.date);
-    return `<div class="pl-gi" data-gid="${g.id}">${n?`<span class="gnum">${n}</span>`:""}<span class="gr r-${r}">${{w:"W",l:"L",d:"D",u:"–"}[r]}</span><span class="gm">${g.user==="w"?`<span class="pw">You</span> vs <span class="pb">${eAv(g.elo)}Stockfish (${sfN(g.elo)})</span>`:`<span class="pw">${eAv(g.elo)}Stockfish (${sfN(g.elo)})</span> vs <span class="pb">You</span>`} · ${Math.ceil(g.moves.length/2)} move${Math.ceil(g.moves.length/2)===1?"":"s"}</span>${rsn(g)}${g.think!=null?`<span class="gt">${g.think}s</span>`:""}<span class="gd">${d.getDate()} ${d.toLocaleString("en",{month:"short"})}</span>${delAsk===g.id?`<span class="gq">Delete?</span><button class="pl-btn gy" data-yes="${g.id}">Delete</button><button class="pl-btn gn" data-no="1">Cancel</button>`:`<button class="gx" data-del="${g.id}" title="Delete">×</button>`}</div>`};
+    return `<div class="pl-gi" data-gid="${g.id}">${n?`<span class="gnum">${n}</span>`:""}<span class="gr r-${r}">${{w:"W",l:"L",d:"D",u:"–"}[r]}</span><span class="gm">${g.user==="w"?`<span class="pw">You</span> vs <span class="pb">${eAv(g.elo)}Stockfish (${sfN(g.elo)})</span>`:`<span class="pw">${eAv(g.elo)}Stockfish (${sfN(g.elo)})</span> vs <span class="pb">You</span>`} · ${Math.ceil(g.moves.length/2)} move${Math.ceil(g.moves.length/2)===1?"":"s"}</span>${E?`${rsn(g)}${g.think!=null?`<span class="gt">${g.think}s</span>`:""}`:""}<span class="gd">${d.getDate()} ${d.toLocaleString("en",{month:"short"})}</span>${delAsk===g.id?`<span class="gq">Delete?</span><button class="pl-btn gy" data-yes="${g.id}">Delete</button><button class="pl-btn gn" data-no="1">Cancel</button>`:`<button class="gx" data-del="${g.id}" title="Delete">×</button>`}</div>`};
 
-// Collapse = first move of mine that drops my win chance by 20 or more (the blunder threshold). Accuracy = mine for the whole game.
-const maxStat=g=>{const ev=g.anal&&g.anal.ev;if(!ev)return null;const h=g.moves.map((m,i)=>({color:i%2?"b":"w"}));
-  const wp=(e,c)=>{const w=!e?50:e.mate!==undefined?(e.cp>0?100:0):winp(Math.max(-1e5,Math.min(1e5,e.cp)));return c==="w"?w:100-w};
-  let ply=0;for(let i=1;i<=h.length;i++)if(h[i-1].color===g.user&&wp(ev[i-1],g.user)-wp(ev[i],g.user)>=20){ply=i;break}
+// Collapse = the point of no return: my last move before the evaluation went under -1 (my view) and never came back to -1 or above. Accuracy = mine for the whole game.
+const maxStat=g=>{const ev=g.anal&&g.anal.ev;if(!ev)return null;const h=g.moves.map((m,i)=>({color:i%2?"b":"w"})),n=h.length;
+  const my=e=>!e?0:(g.user==="w"?1:-1)*e.cp;
+  let k=n;while(k>=0&&my(ev[k])<-100)k--;
+  let ply=0;if(k<n)for(let i=k+1;i>=1;i--)if(h[i-1].color===g.user){ply=i;break}
   return {ply,acc:gameAcc(ev,h)[g.user]}};
 function renderMax(){const box=$("plMax");if(!box)return;const a=loadGames().filter(g=>!g.kind&&g.elo>=MAXE);box.style.display=a.length?"":"none";if(!a.length)return;
   $("plMCnt").innerHTML=`<span class="rc"><b>${a.length}</b>games</span>`;
-  $("plMList").innerHTML=a.map(g=>{const k=maxStat(g),x=!k?`<span class="grs">${st.analyzing&&st.gid===g.id?"Analyzing":"Not analyzed"}</span>`:`<span class="grs">${k.ply?`Collapse: move ${Math.ceil(k.ply/2)}`:"No collapse"}</span>${k.acc!=null?`<span class="grs">Accuracy ${k.acc.toFixed(1)}</span>`:""}`;
-    return gRow(g,0).replace('data-gid=',`data-ply="${k?k.ply:0}" data-gid=`).replace('<span class="gd">',x+'<span class="gd">')}).join("")}
+  {const c={};a.forEach(g=>{if(g.mistake)c[g.mistake]=(c[g.mistake]||0)+1});$("plMDl").innerHTML=Object.entries(c).sort((x,y)=>y[1]-x[1]).map(([m,n])=>`<option value="${esc(m)}" label="${n}×"></option>`).join("")}
+  // Day headers; row: number (colored by result), color, collapse, mistake (fills the space), moves, accuracy, delete.
+  let day="";$("plMList").innerHTML=a.map((g,i)=>{const k=maxStat(g),win=g.res===(g.user==="w"?"1-0":"0-1"),r=g.res==="1/2-1/2"?"d":g.res==="*"?"u":win?"w":"l",d=new Date(g.date),nm=Math.ceil(g.moves.length/2),dy=`${d.getDate()} ${d.toLocaleString("en",{month:"short"})}`,hd=dy!==day?`<div class="mx-day">${dy}</div>`:"";day=dy;
+    const c=!k?`<span class="grs mx-na">${st.analyzing&&st.gid===g.id?"Analyzing":"Not analyzed"}</span>`:`<span class="grs mx-c">${k.ply?`Collapse <b class="gv">${Math.ceil(k.ply/2)}</b>`:"No collapse"}</span>`;
+    const ac=k&&k.acc!=null?`Accuracy <b class="gv">${k.acc.toFixed(1)}</b>`:"";
+    return `${hd}<div class="pl-gi mx" data-ply="${k?k.ply:0}" data-gid="${g.id}"><span class="gr r-${r}" title="${{w:"Win",l:"Loss",d:"Draw",u:"Unfinished"}[r]}">${a.length-i}</span><span class="gc gc-${g.user}" title="${g.user==="w"?"White":"Black"}"></span>${c}<input class="pl-in gmk" data-mk="${g.id}" list="plMDl" value="${esc(g.mistake||"")}" placeholder="Mistake" spellcheck="false"><span class="gd">${nm} move${nm===1?"":"s"}</span><span class="grs mx-a">${ac}</span>${delAsk===g.id?`<span class="gq">Delete?</span><button class="pl-btn gy" data-yes="${g.id}">Delete</button><button class="pl-btn gn" data-no="1">Cancel</button>`:`<button class="gx" data-del="${g.id}" title="Delete">×</button>`}</div>`}).join("")}
 function openSaved(id){st.watch=null;
   const r=loadGames().find(g=>g.id===id);if(!r)return;const g=new Chess(r.startFen||STD);try{r.moves.forEach(m=>g.move(m))}catch(e){return}
   closePromo();resetVars();st.gen++;st.analGen=(st.analGen||0)+1;
@@ -578,7 +583,9 @@ async function explain(){
     const LA=xLine(fb,[m.from+m.to+(m.promotion||""),...pvA],c),rp=LA.mvs[1];
     if(rp){const mr=xMotifs(rp.g,rp.mv);if(mr.length)F.push(`${XC(o)}'s strongest reply is ${rp.mv.san}: ${mr.join("; ")}.`)}
     F.push(`Material after ${m.san} with best play: ${xSum(LA,c)}.`);
-    if(bm){const LB=xLine(fb,pvB,c),b0=LB.mvs[0];
+    // The best line must start with the analysis' best move: the quick search above can pick a different first move.
+    if(bm){const pvBm=pvB[0]===best?pvB:[best,...(((await evalPos(eng,(()=>{const t=new Chess(fb);t.move(bm.san);return t.fen()})(),20,1,1500)).lines[0]||{}).pv||[])];
+      const LB=xLine(fb,pvBm,c),b0=LB.mvs[0];
       if(b0){const mb=xMotifs(b0.g,b0.mv);if(mb.length)F.push(`What ${bm.san} would do: ${mb.join("; ")}.`);const ob=xNew(b0.g,gB,o);if(ob.length)F.push(`After ${bm.san}, ${XC(o)}'s ${ob.map(xNm).join(", ")} would be undefended or attacked by a cheaper piece.`)}
       F.push(`Material after ${bm.san} with best play: ${xSum(LB,c)}.`)}
     const em=e=>e&&e.mate!==undefined&&e.mate!==0?(e.mate>0?"w":"b"):null;
@@ -685,7 +692,9 @@ $("plGList").addEventListener("click",e=>{const bx=e.target.closest("[data-bdel]
       saveGames(loadGames().filter(g=>!ids.has(g.id)));saveB(B.filter(x=>x.id!==id))}}bdAsk=null}
     renderSaved();return}
   if(e.target.closest("#plShowAll")){svAll=!svAll;renderSaved();return}const d=e.target.closest("[data-del]");if(d){delAsk=+d.dataset.del;renderSaved();return}const y=e.target.closest("[data-yes]");if(y){const gid=+y.dataset.yes;saveGames(loadGames().filter(g=>g.id!==gid));try{const dl=JSON.parse(localStorage.getItem(gk+"_del")||"[]");dl.push(gid);localStorage.setItem(gk+"_del",JSON.stringify(dl))}catch(er){}delAsk=null;renderSaved();return}if(e.target.closest("[data-no]")){delAsk=null;renderSaved();return}if(delAsk!==null){delAsk=null;renderSaved();return}const r=e.target.closest("[data-gid]");if(r)openSaved(+r.dataset.gid)});
-if(!E)$("plMList").addEventListener("click",e=>{const d=e.target.closest("[data-del]");if(d){delAsk=+d.dataset.del;renderSaved();return}const y=e.target.closest("[data-yes]");if(y){const gid=+y.dataset.yes;saveGames(loadGames().filter(g=>g.id!==gid));try{const dl=JSON.parse(localStorage.getItem(gk+"_del")||"[]");dl.push(gid);localStorage.setItem(gk+"_del",JSON.stringify(dl))}catch(er){}delAsk=null;renderSaved();return}if(e.target.closest("[data-no]")){delAsk=null;renderSaved();return}
+if(!E){$("plMList").addEventListener("change",e=>{const id=+e.target.dataset.mk;if(!id)return;const L=loadGames(),g=L.find(x=>x.id===id);if(!g)return;const v=e.target.value.trim();if(v)g.mistake=v;else delete g.mistake;saveGames(L);renderSaved()});
+  $("plMList").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset.mk)e.target.blur()})}
+if(!E)$("plMList").addEventListener("click",e=>{if(e.target.closest("input"))return;const d=e.target.closest("[data-del]");if(d){delAsk=+d.dataset.del;renderSaved();return}const y=e.target.closest("[data-yes]");if(y){const gid=+y.dataset.yes;saveGames(loadGames().filter(g=>g.id!==gid));try{const dl=JSON.parse(localStorage.getItem(gk+"_del")||"[]");dl.push(gid);localStorage.setItem(gk+"_del",JSON.stringify(dl))}catch(er){}delAsk=null;renderSaved();return}if(e.target.closest("[data-no]")){delAsk=null;renderSaved();return}
   const r=e.target.closest("[data-gid]");if(!r)return;openSaved(+r.dataset.gid);const p=+r.dataset.ply;if(p&&st.anal){st.view=p;render()}});
 $("plCopy").addEventListener("click",async()=>{const t=buildPgn(),b=$("plCopy");let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{ok=document.execCommand("copy")}catch(e2){}ta.remove()}
   b.textContent=ok?"Copied ✓":"Copy failed";setTimeout(()=>{b.textContent="Copy PGN"},1500)});
