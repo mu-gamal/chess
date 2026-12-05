@@ -79,7 +79,7 @@ export function gameAcc(a, h) {
 }
 
 export const maxStat = (g) => {
-  const ev = g.anal && g.anal.ev
+  const ev = g.ev || (g.anal && g.anal.ev)
   if (!ev) return null
 
   const h = g.moves.map((m, i) => ({ color: i % 2 ? 'b' : 'w' })),

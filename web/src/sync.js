@@ -131,7 +131,15 @@ const sameSet = (x, y) =>
   KEYS.every((k) => (x.data[k] ?? null) === (y.data[k] ?? null))
 
 // Analysis last, so the same game always gives the same text.
-const norm = ({ anal, ...g }) => (anal ? { ...g, anal } : g)
+const norm = (x) => {
+  const g = { ...x },
+    anal = g.anal
+
+  // The evaluations travel inside the analysis only.
+  delete g.anal
+  delete g.ev
+  return anal ? { ...g, anal } : g
+}
 
 const raw = (y) => !!(y && y.anal && y.anal.l2),
   newer = (y) => Math.max(y.mt || 0, (y.anal && y.anal.at) || 0)

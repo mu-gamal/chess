@@ -75,7 +75,8 @@ export default function MaxGames({ api }) {
                   <span className="grs mx-c">
                     {k.ply ? (
                       <>
-                        Collapse <b className="gv">{Math.ceil(k.ply / 2)}</b>
+                        Collapse move{' '}
+                        <b className="gv">{Math.ceil(k.ply / 2)}</b>
                       </>
                     ) : (
                       'No collapse'

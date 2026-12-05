@@ -75,7 +75,7 @@ export function setKV(key, v) {
   return write(['kv'], (t) => t.objectStore('kv').put(v, key))
 }
 
-// Adds or replaces a game. Analysis inside it (g.anal) goes to its own store.
+// Adds or replaces a game. Analysis inside it (g.anal) goes to its own store; the game keeps only the evaluations (ev), which the lists need.
 export function putGame(k, g, quiet) {
   const { anal, ...rec } = g,
     L = (lists[k] ||= []),
@@ -83,6 +83,7 @@ export function putGame(k, g, quiet) {
 
   // An edit made here carries its time, so a sync keeps the newer copy.
   if (i >= 0 && !quiet) rec.mt = Date.now()
+  if (anal && anal.ev) rec.ev = anal.ev
 
   if (i < 0) {
     L.push(rec)
@@ -99,7 +100,14 @@ export function putGame(k, g, quiet) {
 }
 
 export function putAnal(k, id, a) {
-  const w = write(['anal'], (t) => t.objectStore('anal').put(a, [k, id]))
+  const rec = (lists[k] || []).find((g) => g.id === id)
+  if (rec) rec.ev = a.ev
+
+  const w = write(['games', 'anal'], (t) => {
+    t.objectStore('anal').put(a, [k, id])
+    if (rec) t.objectStore('games').put(rec, [k, id])
+  })
+
   changed(k, [id])
   return w
 }
@@ -177,6 +185,7 @@ async function fromLocal() {
       t = db.transaction(['games', 'anal', 'kv'], 'readwrite')
 
     a.forEach(({ anal, ...g }) => {
+      if (anal && anal.ev) g.ev = anal.ev
       t.objectStore('games').put(g, [k, g.id])
       if (anal) t.objectStore('anal').put(anal, [k, g.id])
     })
@@ -189,6 +198,7 @@ async function fromLocal() {
 
     a.forEach((x) => {
       const g = { ...x }
+      if (g.anal && g.anal.ev) g.ev = g.anal.ev
       delete g.anal
 
       const i = L.findIndex((x) => x.id === g.id)
@@ -208,6 +218,31 @@ async function fromLocal() {
       )
     if (b !== null) mark([k + '|groups'])
     ;[k, k + '_b', k + '_del'].forEach((x) => localStorage.removeItem(x))
+  }
+}
+
+// Games saved by the first IndexedDB version have no ev of their own: copy it once from their analysis.
+async function addEv() {
+  for (const k of LISTS) {
+    const keys = await req(
+        db.transaction('anal').objectStore('anal').getAllKeys(range(k)),
+      ),
+      has = new Set(keys.map((x) => x[1])),
+      need = lists[k].filter((g) => !g.ev && has.has(g.id))
+
+    if (!need.length) continue
+
+    const st = db.transaction('anal').objectStore('anal'),
+      an = await Promise.all(need.map((g) => req(st.get([k, g.id])))),
+      t = db.transaction('games', 'readwrite')
+
+    need.forEach((g, i) => {
+      if (!an[i] || !an[i].ev) return
+      g.ev = an[i].ev
+      t.objectStore('games').put(g, [k, g.id])
+    })
+
+    await done(t)
   }
 }
 
@@ -260,6 +295,7 @@ export async function initDb() {
 
   try {
     await fromLocal()
+    await addEv()
   } catch (e) {
     console.error('Moving saved games failed', e)
   }
