@@ -3,6 +3,16 @@ import RuleEngine from '../engine/rules.js'
 import OPENINGS from '../data/openings.js'
 import { classifyMove } from './analysis.js'
 import { MAXE, sfN, rtR, f2 } from './format.js'
+import {
+  games,
+  putGame,
+  putAnal,
+  getAnal,
+  dropGames,
+  getKV,
+  setKV,
+  putGroups,
+} from '../db.js'
 
 export default function makeGames(C) {
   const {
@@ -74,27 +84,20 @@ export default function makeGames(C) {
     return s + hd.Result
   }
 
-  const loadGames = () => {
-    try {
-      return JSON.parse(localStorage.getItem(gk) || '[]')
-    } catch (e) {
-      return []
-    }
-  }
+  const loadGames = () => games(gk)
 
-  const saveGames = (a) => {
-    a = a.slice()
-    while (a.length) {
-      try {
-        localStorage.setItem(gk, JSON.stringify(a))
-        return
-      } catch (e) {
-        a.pop()
+  // Fills in a saved game's analysis once it is read, if that game is still the one shown.
+  const loadAnal = (id) => {
+    const gen = st.gen
+
+    getAnal(gk, id).then((r) => {
+      if (st.gen !== gen || st.gid !== id || st.anal) return
+      const a = unpackAnal(r, hist())
+      if (a) {
+        st.anal = a
+        render()
       }
-    }
-    try {
-      localStorage.setItem(gk, '[]')
-    } catch (e) {}
+    })
   }
 
   function packAnal(a) {
@@ -179,10 +182,9 @@ export default function makeGames(C) {
   }
 
   function storeGame() {
-    const a = loadGames(),
-      id = Date.now()
+    const id = Date.now()
 
-    a.unshift({
+    putGame(gk, {
       id,
       date: id,
       user: st.user,
@@ -198,7 +200,6 @@ export default function makeGames(C) {
       rt: rtR(st.rt),
     })
 
-    saveGames(a)
     st.gid = id
     bump()
   }
@@ -223,7 +224,7 @@ export default function makeGames(C) {
       st.gid = ex.id
       if (!(ex.times && ex.times.length) && st.times.length) {
         ex.times = st.times.slice()
-        saveGames(a)
+        putGame(gk, ex)
       }
       return ex
     }
@@ -231,7 +232,7 @@ export default function makeGames(C) {
     const m = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(st.hd.Date || ''),
       id = Date.now()
 
-    a.unshift({
+    putGame(gk, {
       id,
       kind: 'pgn',
       date: m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : id,
@@ -243,7 +244,6 @@ export default function makeGames(C) {
       times: st.times.slice(),
     })
 
-    saveGames(a)
     st.gid = id
     return null
   }
@@ -267,18 +267,8 @@ export default function makeGames(C) {
     st.bestWin = g ? g.elo : 0
   }
 
-  const loadB = () => {
-      try {
-        return JSON.parse(localStorage.getItem(gk + '_b') || '[]')
-      } catch (e) {
-        return []
-      }
-    },
-    saveB = (a) => {
-      try {
-        localStorage.setItem(gk + '_b', JSON.stringify(a))
-      } catch (e) {}
-    }
+  const loadB = () => getKV(gk + '_b', []).slice(),
+    saveB = (a) => putGroups(gk, a)
 
   const whyText = (w, wo) => {
     const a = String(w).split(',').map(Number),
@@ -379,14 +369,9 @@ export default function makeGames(C) {
       st.over = r.msg || r.res
     }
     st.view = hist().length
-    const a = unpackAnal(r.anal, hist())
-    if (a) {
-      st.anal = a
-      render()
-    } else {
-      st.anal = null
-      render()
-    }
+    st.anal = null
+    render()
+    loadAnal(r.id)
   }
 
   function importGame(raw) {
@@ -497,13 +482,8 @@ export default function makeGames(C) {
       st.over = hd.Result && hd.Result !== '*' ? hd.Result : 'Imported game'
       st.view = 0
       const ex = storeImport()
-      const a = ex && unpackAnal(ex.anal, hist())
-      if (a) {
-        st.anal = a
-        render()
-      } else {
-        render()
-      }
+      render()
+      if (ex) loadAnal(ex.id)
     } else {
       st.over = null
       st.view = hist().length
@@ -512,13 +492,9 @@ export default function makeGames(C) {
   }
 
   const dropIds = (ids) => {
-    const s = new Set(ids)
-    saveGames(loadGames().filter((g) => !s.has(g.id)))
-    try {
-      const dl = JSON.parse(localStorage.getItem(gk + '_del') || '[]')
-      ids.forEach((x) => dl.push(x))
-      localStorage.setItem(gk + '_del', JSON.stringify(dl))
-    } catch (er) {}
+    // Deleted ids are kept so a sync does not bring the games back.
+    setKV(gk + '_del', [...new Set([...getKV(gk + '_del', []), ...ids])])
+    dropGames(gk, ids)
   }
 
   return {
@@ -533,7 +509,8 @@ export default function makeGames(C) {
     packAnal,
     putB,
     saveB,
-    saveGames,
+    putGame: (g) => putGame(gk, g),
+    putAnal: (id, a) => putAnal(gk, id, a),
     setLastWin,
     storeGame,
     whyText,

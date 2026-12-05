@@ -1,5 +1,26 @@
-const KEYS = ['cc_games', 'cc_games_del', 'cc_daily', 'cc_play', 'cc_theme']
-const FILE = 'chess-crack-sync.json'
+import {
+  LISTS,
+  onGames,
+  getKV,
+  setKV,
+  games,
+  buckets,
+  bucketGames,
+  bucketOf,
+  putGame,
+  dropGames,
+  putGroups,
+} from './db.js'
+
+// Settings kept in localStorage. Games sync from IndexedDB: a Gist file per month of Play games, per ten days of Engine games, and one for match groups.
+const KEYS = ['cc_daily', 'cc_play', 'cc_theme']
+
+const FILE = 'chess-crack-sync.json',
+  TAG = { cc_games: 'games', cc_eng_games: 'eng' },
+  GFILE = (k, b) => `chess-crack-${TAG[k]}-${b}.json`,
+  GROUPS = (k) => `chess-crack-${TAG[k]}-groups.json`,
+  BUCKET = (k) =>
+    new RegExp(`^chess-crack-${TAG[k]}-(\\d{4}-\\d{2}(?:-[abc])?)\\.json$`)
 
 const LS = localStorage,
   set0 = Storage.prototype.setItem,
@@ -62,6 +83,13 @@ const J = (s) => {
   }
 }
 
+// Short fingerprint of a file, to skip months that did not change.
+const hash = (s) => {
+  let h = 5381
+  for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0
+  return s.length + ':' + (h >>> 0).toString(36)
+}
+
 function local() {
   const data = {},
     m = meta()
@@ -74,52 +102,11 @@ function local() {
   return { data, ts: m }
 }
 
-function merge(a, b) {
+// Settings: the newer side wins for each key.
+function mergeSet(a, b) {
   const out = { data: {}, ts: {} }
 
-  const del = [
-    ...new Set([
-      ...(J(a.data.cc_games_del) || []),
-      ...(J(b.data.cc_games_del) || []),
-    ]),
-  ]
-
-  const g = new Map()
-
-  const both = [...(J(b.data.cc_games) || []), ...(J(a.data.cc_games) || [])]
-
-  both.forEach((x) => {
-    const o = g.get(x.id),
-      raw = (y) => !!(y && y.anal && y.anal.l2)
-
-    if (
-      !o ||
-      (!o.anal && x.anal) ||
-      (!raw(o) && raw(x)) ||
-      (o.anal && x.anal && (x.anal.at || 0) > (o.anal.at || 0))
-    )
-      g.set(x.id, x)
-  })
-
-  const games = [...g.values()]
-    .filter((x) => !del.includes(x.id))
-    .sort((x, y) => y.id - x.id)
-
-  if (
-    games.length ||
-    a.data.cc_games !== undefined ||
-    b.data.cc_games !== undefined
-  )
-    out.data.cc_games = JSON.stringify(games)
-  if (del.length) out.data.cc_games_del = JSON.stringify(del)
-
-  const gameKeys = ['cc_games', 'cc_games_del']
-
-  gameKeys.forEach((k) => {
-    out.ts[k] = Math.max(a.ts[k] || 0, b.ts[k] || 0)
-  })
-
-  KEYS.slice(2).forEach((k) => {
+  KEYS.forEach((k) => {
     const ta = a.ts[k] || 0,
       tb = b.ts[k] || 0,
       src =
@@ -140,8 +127,36 @@ function merge(a, b) {
   return out
 }
 
-const same = (x, y) =>
+const sameSet = (x, y) =>
   KEYS.every((k) => (x.data[k] ?? null) === (y.data[k] ?? null))
+
+// Analysis last, so the same game always gives the same text.
+const norm = ({ anal, ...g }) => (anal ? { ...g, anal } : g)
+
+const raw = (y) => !!(y && y.anal && y.anal.l2),
+  newer = (y) => Math.max(y.mt || 0, (y.anal && y.anal.at) || 0)
+
+// Games: kept by id. A copy with analysis beats one without, then the one changed last; on a tie the remote copy stays.
+function mergeGames(loc, rem, del) {
+  const g = new Map()
+
+  ;[...rem, ...loc].forEach((x) => {
+    const o = g.get(x.id)
+
+    if (
+      !o ||
+      (!o.anal && x.anal) ||
+      (!raw(o) && raw(x)) ||
+      (!!o.anal === !!x.anal && raw(o) === raw(x) && newer(x) > newer(o))
+    )
+      g.set(x.id, x)
+  })
+
+  return [...g.values()]
+    .filter((x) => !del.has(x.id))
+    .sort((x, y) => y.id - x.id)
+    .map(norm)
+}
 
 async function findGist() {
   let id = get('cc_sync_gist')
@@ -161,23 +176,17 @@ async function findGist() {
     body: JSON.stringify({
       description: 'Chess Crack sync',
       public: false,
-      files: { [FILE]: { content: JSON.stringify({ v: 1, ...local() }) } },
+      files: { [FILE]: { content: JSON.stringify({ v: 2, ...local() }) } },
     }),
   })
 
   put('cc_sync_gist', c.id)
+  setKV('sync_hash', null)
   return c.id
 }
 
-async function remote(id) {
-  const g = await api('/gists/' + id),
-    f = g.files[FILE]
-
-  if (!f) return { data: {}, ts: {} }
-  const txt = f.truncated ? await (await fetch(f.raw_url)).text() : f.content
-  const o = J(txt) || {}
-  return { data: o.data || {}, ts: o.ts || {} }
-}
+const read = async (f) =>
+  !f ? null : f.truncated ? await (await fetch(f.raw_url)).text() : f.content
 
 function applyLocal(m) {
   applying = true
@@ -192,6 +201,31 @@ function applyLocal(m) {
   }
 }
 
+// Sends changed files, a few megabytes per request.
+async function upload(id, files) {
+  let part = {},
+    size = 0
+
+  const send = async () => {
+    if (!size) return
+
+    await api('/gists/' + id, {
+      method: 'PATCH',
+      body: JSON.stringify({ files: part }),
+    })
+
+    part = {}
+    size = 0
+  }
+
+  for (const [n, f] of Object.entries(files)) {
+    part[n] = f
+    size += f ? f.content.length : 1
+    if (size > 4e6) await send()
+  }
+  await send()
+}
+
 async function sync(first) {
   if (!tok()) return
   if (busy) {
@@ -201,36 +235,191 @@ async function sync(first) {
   busy = true
   setState('busy')
   try {
+    const t0 = Date.now()
+
     let id = await findGist(),
-      r
+      gist
 
     try {
-      r = await remote(id)
+      gist = await api('/gists/' + id)
     } catch (e) {
       if (/404/.test(e.message)) {
         LS.removeItem('cc_sync_gist')
         id = await findGist()
-        r = await remote(id)
+        gist = await api('/gists/' + id)
       } else throw e
     }
 
-    const l = local(),
-      m = merge(l, r)
+    const files = gist.files || {},
+      mainTxt = await read(files[FILE]),
+      mo = J(mainTxt) || {},
+      r = { data: { ...(mo.data || {}) }, ts: mo.ts || {} }
 
-    if (!same(m, r))
-      await api('/gists/' + id, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          files: { [FILE]: { content: JSON.stringify({ v: 1, ...m }) } },
-        }),
-      })
-    if (!same(m, l)) {
-      applyLocal(m)
-      if (first && !sessionStorage.getItem('cc_sync_rl')) {
-        sessionStorage.setItem('cc_sync_rl', '1')
-        location.reload()
-        return
+    // Version 1 kept Play games in the main file; version 2 kept one deleted list.
+    const legacy = J(r.data.cc_games) || [],
+      delR = Array.isArray(mo.del) ? { cc_games: mo.del } : mo.del || {},
+      gdelR = mo.gdel || {}
+
+    if (r.data.cc_games_del)
+      delR.cc_games = [...(delR.cc_games || []), ...J(r.data.cc_games_del)]
+    delete r.data.cc_games
+    delete r.data.cc_games_del
+
+    let changed = false
+
+    const hs = getKV('sync_hash', null) || {},
+      newH = { ...hs },
+      dirty = {},
+      out = {},
+      dels = {},
+      gdels = {}
+
+    // Older versions marked Play months without the list name.
+    for (const [x, t] of Object.entries(getKV('sync_dirty', {})))
+      dirty[x.includes('|') ? x : 'cc_games|' + x] = t
+
+    for (const k of LISTS) {
+      const del = new Set([...getKV(k + '_del', []), ...(delR[k] || [])]),
+        fresh = !hs['_' + k],
+        byB = {},
+        re = BUCKET(k)
+
+      if (k === 'cc_games')
+        legacy.forEach((x) => (byB[bucketOf(k, x.id)] ||= []).push(x))
+
+      const gone = games(k)
+        .filter((x) => del.has(x.id))
+        .map((x) => x.id)
+
+      if (gone.length) {
+        await dropGames(k, gone, true)
+        changed = true
       }
+
+      const bs = new Set([
+        ...Object.keys(files)
+          .map((n) => re.exec(n)?.[1])
+          .filter(Boolean),
+        ...Object.keys(dirty)
+          .filter((x) => x.startsWith(k + '|') && x !== k + '|groups')
+          .map((x) => x.slice(k.length + 1)),
+        ...Object.keys(byB),
+        ...(fresh ? buckets(k) : []),
+      ])
+
+      for (const m of bs) {
+        const f = GFILE(k, m),
+          hk = k + '|' + m,
+          rt = await read(files[f])
+
+        if (
+          !dirty[hk] &&
+          !byB[m] &&
+          !fresh &&
+          rt !== null &&
+          hs[hk] === hash(rt)
+        )
+          continue
+
+        const loc = await bucketGames(k, m),
+          merged = mergeGames(loc, [...(J(rt) || []), ...(byB[m] || [])], del),
+          txt = JSON.stringify(merged)
+
+        if (txt !== (rt ?? '[]'))
+          out[f] = merged.length ? { content: txt } : null
+
+        const had = new Map(loc.map((x) => [x.id, JSON.stringify(norm(x))])),
+          keep = new Set(merged.map((x) => x.id))
+
+        for (const x of merged)
+          if (had.get(x.id) !== JSON.stringify(x)) {
+            await putGame(k, x, true)
+            changed = true
+          }
+
+        const rm = loc.filter((x) => !keep.has(x.id)).map((x) => x.id)
+        if (rm.length) {
+          await dropGames(k, rm, true)
+          changed = true
+        }
+
+        if (merged.length) newH[hk] = hash(txt)
+        else delete newH[hk]
+      }
+
+      // Match groups: kept by id, the one with more games played wins; removed ones stay removed.
+      const gdel = new Set([...getKV(k + '_bdel', []), ...(gdelR[k] || [])]),
+        gf = GROUPS(k),
+        grt = await read(files[gf]),
+        gl = getKV(k + '_b', [])
+
+      if (gl.length || grt !== null || gdel.size) {
+        const g = new Map()
+
+        ;[...(J(grt) || []), ...gl].forEach((x) => {
+          const o = g.get(x.id)
+          if (
+            !o ||
+            (x.played || 0) > (o.played || 0) ||
+            ((x.played || 0) === (o.played || 0) &&
+              (x.last || 0) > (o.last || 0))
+          )
+            g.set(x.id, x)
+        })
+
+        const merged = [...g.values()]
+            .filter((x) => !gdel.has(x.id))
+            .sort((x, y) => y.id - x.id),
+          txt = JSON.stringify(merged)
+
+        if (txt !== (grt ?? '[]'))
+          out[gf] = merged.length ? { content: txt } : null
+        if (JSON.stringify(gl) !== txt) {
+          await putGroups(k, merged, true)
+          changed = true
+        }
+      }
+
+      newH['_' + k] = 1
+      dels[k] = [...del].sort((a, b) => a - b)
+      gdels[k] = [...gdel].sort((a, b) => a - b)
+    }
+
+    const l = local(),
+      s = mergeSet(l, r),
+      mainOut = JSON.stringify({ v: 3, ...s, del: dels, gdel: gdels })
+
+    if (mainOut !== mainTxt) out[FILE] = { content: mainOut }
+    // Files of months not on GitHub yet that ended empty need no delete.
+    for (const n of Object.keys(out))
+      if (out[n] === null && !files[n]) delete out[n]
+
+    await upload(id, out)
+
+    for (const k of LISTS) {
+      if (dels[k].length !== getKV(k + '_del', []).length)
+        setKV(k + '_del', dels[k])
+      if (gdels[k].length !== getKV(k + '_bdel', []).length)
+        setKV(k + '_bdel', gdels[k])
+    }
+    setKV('sync_hash', newH)
+
+    // Files changed while this sync ran stay marked for the next one.
+    const d2 = {}
+    for (const [x, t] of Object.entries(dirty)) if (t > t0) d2[x] = t
+    for (const [x, t] of Object.entries(getKV('sync_dirty', {})))
+      if (t > t0) d2[x] = t
+    setKV('sync_dirty', d2)
+
+    if (!sameSet(s, l)) {
+      applyLocal(s)
+      changed = true
+    }
+
+    if (changed && first && !sessionStorage.getItem('cc_sync_rl')) {
+      sessionStorage.setItem('cc_sync_rl', '1')
+      location.reload()
+      return
     }
     sessionStorage.removeItem('cc_sync_rl')
     last = Date.now()
@@ -248,11 +437,11 @@ async function sync(first) {
   }
 }
 
-function schedule() {
+function schedule(ms = 2000) {
   if (!tok()) return
   clearTimeout(timer)
   setState('busy')
-  timer = setTimeout(() => sync(false), 2000)
+  timer = setTimeout(() => sync(false), ms)
 }
 
 const t12 = (ts) =>
@@ -294,6 +483,7 @@ export const syncTime = t12
 export async function connect(v) {
   put('cc_sync_token', v)
   LS.removeItem('cc_sync_gist')
+  setKV('sync_hash', null)
   try {
     await api('/user')
   } catch (er) {
@@ -309,8 +499,12 @@ export const syncNow = () => sync(false)
 export function disconnect() {
   LS.removeItem('cc_sync_token')
   LS.removeItem('cc_sync_gist')
+  setKV('sync_hash', null)
   setState('off')
 }
+
+// Engine matches save a game every few seconds, so games wait for a longer pause.
+onGames(() => schedule(10000))
 
 export default function startSync() {
   setState(tok() ? 'busy' : 'off')

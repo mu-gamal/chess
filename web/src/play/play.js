@@ -553,8 +553,8 @@ const mountPlay = (rootId, gk, E) => {
     loadB,
     loadGames,
     openSaved,
+    putGame,
     saveB,
-    saveGames,
     setLastWin,
     storeGame,
     whyText,
@@ -1302,13 +1302,12 @@ const mountPlay = (rootId, gk, E) => {
       bump()
     },
     setMistake: (id, v) => {
-      const L = loadGames(),
-        g = L.find((x) => x.id === id)
+      const g = loadGames().find((x) => x.id === id)
 
       if (!g) return
       if (v) g.mistake = v
       else delete g.mistake
-      saveGames(L)
+      putGame(g)
       bump()
     },
   }

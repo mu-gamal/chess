@@ -11,13 +11,12 @@ export default function makeMatch(C) {
     STD,
     bump,
     closePromo,
-    loadGames,
     newGame,
     putB,
     render,
     resetVars,
     ruleCfg,
-    saveGames,
+    putGame,
     sd,
     st,
   } = C
@@ -280,10 +279,9 @@ export default function makeMatch(C) {
         else if (g.isThreefoldRepetition()) msg = 'Draw by repetition'
         else if (g.isInsufficientMaterial()) msg = 'Draw, insufficient material'
 
-        const id = (lastGid = Math.max(Date.now(), lastGid + 1)),
-          a = loadGames()
+        const id = (lastGid = Math.max(Date.now(), lastGid + 1))
 
-        a.unshift({
+        putGame({
           id,
           date: id,
           user,
@@ -300,7 +298,6 @@ export default function makeMatch(C) {
           rt: rtR(rt),
         })
 
-        saveGames(a)
         M.thk = (M.thk || 0) + thk / 1000
         M.played++
         if (res === (user === 'w' ? '1-0' : '0-1')) M.w++

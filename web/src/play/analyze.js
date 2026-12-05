@@ -33,7 +33,7 @@ export default function makeAnalyze(C) {
     packAnal,
     render,
     resetVars,
-    saveGames,
+    putAnal,
     st,
   } = C
 
@@ -320,12 +320,8 @@ ${F.join('\n')}`
     st.anal = a
     st.analyzing = false
     if (st.gid) {
-      const L = loadGames(),
-        r = L.find((g) => g.id === st.gid)
-
-      if (r) {
-        r.anal = packAnal(a)
-        saveGames(L)
+      if (loadGames().some((g) => g.id === st.gid)) {
+        putAnal(st.gid, packAnal(a))
         bump()
       }
     }
