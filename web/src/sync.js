@@ -1,3 +1,5 @@
+// GitHub gist sync for games, daily goals, play settings and theme. Importing it hooks localStorage.setItem.
+let startSync=()=>{};
 (()=>{
 const KEYS=["cc_games","cc_games_del","cc_daily","cc_play","cc_theme"];
 const FILE="chess-crack-sync.json";
@@ -69,5 +71,7 @@ function ui(){
   });
   setState(tok()?"busy":"off");
 }
-document.readyState==="loading"?document.addEventListener("DOMContentLoaded",()=>{ui();sync(true)}):(ui(),sync(true));
+// Called once the header (theme button) is on the page.
+startSync=()=>{ui();sync(true)};
 })();
+export default ()=>startSync();

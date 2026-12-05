@@ -43,3 +43,6 @@ chess.js/dist/esm/chess.js:
    * POSSIBILITY OF SUCH DAMAGE.
    *)
 */
+
+export const Chess=ChessLib.Chess;
+export default ChessLib;

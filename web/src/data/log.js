@@ -1,4 +1,4 @@
-window.LOG = {
+const LOG = {
   updated: "2026-11-11",
   numbers: [
     { label: "Starting superset (exact count)", value: "5.21 × 10<sup>49</sup>", note: "Before any rule: material, pawn ranks, promotions ≤ missing pawns, castling, en passant, side to move" },
@@ -362,3 +362,5 @@ window.LOG = {
     }
   ]
 };
+
+export default LOG;

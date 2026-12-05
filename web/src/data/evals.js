@@ -1,4 +1,4 @@
-window.EVALS = {
+const EVALS = {
  "rnbqkb1r/pp2pNp1/2p2n1p/8/3P4/8/PPP2PPP/R1BQKBNR b KQkq - 0 6": {"cp": -283, "depth": 18},
  "r1bqkbnr/pppp2pp/2n5/1B2pp2/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4": {"cp": 54, "depth": 18},
  "rnbqkbnr/ppp2ppp/8/3pp3/4PP2/8/PPPP2PP/RNBQKBNR w KQkq - 0 3": {"cp": -12, "depth": 18},
@@ -111,3 +111,5 @@ window.EVALS = {
  "8/8/8/4k3/8/8/8/K1B5 w - - 0 1": { "cp": 0, "draw": true, "tb": "draw" },
  "8/8/8/4k3/8/8/8/K1N5 w - - 0 1": { "cp": 0, "draw": true, "tb": "draw" }
 };
+
+export default EVALS;

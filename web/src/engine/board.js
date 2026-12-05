@@ -1,6 +1,5 @@
 // Fast board for the rules engine search: the same chess rules, the same move order and the same draw checks as chess.js
 // (0x88 squares, generation from a8 to h1), only faster. The thinking (rules and search) does not change.
-(()=>{
 const OFF={n:[-18,-33,-31,-14,18,33,31,14],b:[-17,-15,17,15],r:[-16,1,16,-1],q:[-17,-16,-15,1,17,16,15,-1],k:[-17,-16,-15,1,17,16,15,-1]};
 const PAWN={w:[-16,-32,-17,-15],b:[16,32,17,15]},START={w:6,b:1},PROMO=["n","b","r","q"];
 const SQ=[],IDX={};for(let s=0;s<128;s++)if(!(s&136)){SQ[s]="abcdefgh"[s&7]+(8-(s>>4));IDX[SQ[s]]=s}
@@ -113,5 +112,4 @@ class FastBoard{
     let cr=(this.cs.w&KS?"K":"")+(this.cs.w&QS?"Q":"")+(this.cs.b&KS?"k":"")+(this.cs.b&QS?"q":"");
     return `${s} ${this.t} ${cr||"-"} ${this.ep>=0?SQ[this.ep]:"-"} ${this.hm} ${this.fm}`}
 }
-self.FastBoard=FastBoard;
-})();
+export default FastBoard;

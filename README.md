@@ -13,8 +13,12 @@
 ## الهيكل
 - engine: Stockfish 19 (نسخة macOS ونسخة Linux arm64)
 - tablebases: Syzygy لحد 5 قطع (145 ملف WDL و145 ملف DTZ)
-- src: الكود
-- log: سجل القوانين والقياسات
+- solver: كود العدّ والقوانين (Python وC++)
+- web: الموقع (Vite + React): Training وResearch وPlay وEngine
 
 ## التشغيل
 pip3 install -r requirements.txt
+
+الموقع:
+cd web && npm install && npm run dev
+ويفتح على http://localhost:8000

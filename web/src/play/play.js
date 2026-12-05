@@ -1,5 +1,13 @@
+// Play and Engine tabs: board, games against Stockfish, analysis, saved games and rules-engine matches.
+import {Chess} from "../engine/chess.js";
+import RuleEngine from "../engine/rules.js";
+import PIECES from "../data/pieces.js";
+import OPENINGS from "../data/openings.js";
+
+const BASE=import.meta.env.BASE_URL,SF_PATH=BASE+"stockfish/stockfish-19-lite-single.js";
+const newRulesWorker=()=>new Worker(new URL("../engine/rules.worker.js",import.meta.url),{type:"module"});
+
 const mountPlay=(rootId,gk,E)=>{
-const {Chess}=window.ChessLib;
 const root=document.getElementById(rootId);
 if(!root)return;
 const TCS={"10+5":[600,5],"15+10":[900,10],"none":[0,0]};
@@ -47,9 +55,9 @@ function makeEngine(path){
   return {send,wait,ready,kill:()=>w.terminate(),on:f=>{lis.push(f);return()=>{lis=lis.filter(x=>x!==f)}}};
 }
 let playEng=null,analEng=null;
-const getPlay=()=>playEng||(playEng=makeEngine("lib/stockfish-19-lite-single.js"));
-const getAnal=()=>analEng||(analEng=makeEngine("lib/stockfish-19-lite-single.js"));
-let liveEng=null;const getLive=()=>liveEng||(liveEng=makeEngine("lib/stockfish-19-lite-single.js"));
+const getPlay=()=>playEng||(playEng=makeEngine(SF_PATH));
+const getAnal=()=>analEng||(analEng=makeEngine(SF_PATH));
+let liveEng=null;const getLive=()=>liveEng||(liveEng=makeEngine(SF_PATH));
 
 const newG=()=>new Chess(st.startFen);
 const sOff=()=>st.startFen.split(" ")[1]==="b"?1:0,sNum=()=>+st.startFen.split(" ")[5]||1;
@@ -164,7 +172,7 @@ function renderMoves(){
     st.vars.forEach((v,vi)=>{if(v.base===k-o||v.base===k-o+1)html+=vline(v,vi)})}
   st.vars.forEach((v,vi)=>{if(v.base>=h.length)html+=vline(v,vi)});
   const mv=$("plMoves");const st0=mv.scrollTop;mv.innerHTML=html;mv.scrollTop=st0;
-  {const BK=window.OPENINGS||{};const g=newG();let nm="";for(const m of h){g.move(m.san);const k=g.fen().split(" ").slice(0,4).join(" ");if(BK[k])nm=BK[k]}const el=$("plOpen");el.textContent=nm;el.style.display=nm?"":"none"}
+  {const BK=OPENINGS;const g=newG();let nm="";for(const m of h){g.move(m.san);const k=g.fen().split(" ").slice(0,4).join(" ");if(BK[k])nm=BK[k]}const el=$("plOpen");el.textContent=nm;el.style.display=nm?"":"none"}
   const cur=mv.querySelector(".cur");if(cur){const r=(cur.closest(".mvr,.mvvar")||cur).getBoundingClientRect(),b=mv.getBoundingClientRect();if(r.top<b.top)mv.scrollTop-=b.top-r.top;else if(r.bottom>b.bottom)mv.scrollTop+=r.bottom-b.bottom}else if(st.cv<0&&st.view===h.length)mv.scrollTop=mv.scrollHeight;
 }
 const lineF=L=>1+.6*(L-1);
@@ -246,7 +254,7 @@ function buildCls(a,h){
   const n=h.length,g=newG(),fens=[g.fen()];h.forEach(m=>{g.move(m.san);fens.push(g.fen())});
   a.cls=[];a.bestSan=[];
   for(let i=1;i<=n;i++){const u=a.bestUci&&a.bestUci[i];if(u){try{a.bestSan[i]=new Chess(fens[i-1]).move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]}).san}catch(e){}}}
-  const BK=window.OPENINGS||{};let inBook=true;
+  const BK=OPENINGS;let inBook=true;
   for(let i=1;i<=n;i++){
     if(inBook&&(fens[i].split(" ").slice(0,4).join(" ") in BK)){a.cls[i]="book";a.bestSan[i]=null;continue}inBook=false;
     const played=h[i-1].from+h[i-1].to+(h[i-1].promotion||"");
@@ -336,7 +344,7 @@ function checkEnd(){
 let AC=null;
 const SFX={};
 function sfx(name,fb){if(!SET.sound)return;let a=SFX[name];if(a===false){fb&&fb();return}
-if(!a){a=SFX[name]=new Audio("lib/sounds/"+name+".mp3");a.addEventListener("error",()=>{SFX[name]=false},{once:true})}
+if(!a){a=SFX[name]=new Audio(BASE+"sounds/"+name+".mp3");a.addEventListener("error",()=>{SFX[name]=false},{once:true})}
 try{a.currentTime=0}catch(e){}a.play().catch(()=>{if(SFX[name]===false)fb&&fb()})}
 function snd(cap){sfx(cap?"capture":"move",()=>cap?sfx("move",()=>synth(cap)):synth(cap))}
 function mvSnd(mv){if(/[+#]/.test(mv.san))sfx("check",()=>snd(!!mv.captured));else if(mv.promotion)sfx("promote",()=>snd(!!mv.captured));else if(/[kq]/.test(mv.flags))sfx("castle",()=>snd(false));else snd(!!mv.captured)}
@@ -396,10 +404,9 @@ function showPromo(from,to){
 // One search at a time on the play engine: a new search starts only after the previous bestmove (e.g. from "stop") has arrived, so a stale bestmove can't be taken for the new one.
 function playSearch(eng,cmds,still){const run=async()=>{if(!still())return null;cmds.forEach(c=>eng.send(c));return eng.wait(x=>x.startsWith("bestmove"))},p=(eng.q||Promise.resolve()).then(run,run);eng.q=p.catch(()=>{});return p}
 let rw=null,rwBusy=false,rwId=0;
-const getRW=()=>{if(rw&&rwBusy){rw.terminate();rw=null}if(!rw){const sc=document.querySelector('script[src^="rules.js"]'),q=sc?(sc.getAttribute("src").split("?")[1]||""):"";rw=new Worker("rules-worker.js"+(q?"?"+q:""))}return rw};
+const getRW=()=>{if(rw&&rwBusy){rw.terminate();rw=null}if(!rw)rw=newRulesWorker();return rw};
 const sd=()=>RuleEngine.rules.find(r=>r.id==="search").depth;
 const ruleCfg=()=>RuleEngine.rules.filter(r=>!r.fixed||r.depth!=null).map(r=>({id:r.id,on:r.on,weight:r.weight,vals:r.vals,depth:r.depth,phase:r.phase}));
-const rwPath=()=>{const sc=document.querySelector('script[src^="rules.js"]'),q=sc?(sc.getAttribute("src").split("?")[1]||""):"";return "rules-worker.js"+(q?"?"+q:"")};
 function ruleMove(){
   st.thinking=true;renderStatus();const gen=++st.gen,w=getRW(),id=++rwId,t0=performance.now();rwBusy=true;
   w.onmessage=e=>{if(e.data.id!==id)return;rwBusy=false;if(gen!==st.gen||st.over)return;st.thk=(st.thk||0)+performance.now()-t0;
@@ -508,7 +515,7 @@ function classifyMove(o){
 }
 let fq=Promise.resolve();
 function liveClassify(ply,fenB,fenA,mv){
-  const BK=window.OPENINGS||{};if(fenA.split(" ").slice(0,4).join(" ") in BK){st.fcls[ply]="book";return}
+  const BK=OPENINGS;if(fenA.split(" ").slice(0,4).join(" ") in BK){st.fcls[ply]="book";return}
   const tok=st.fTok;
   fq=fq.then(async()=>{if(tok!==st.fTok)return;const eng=getAnal();await eng.ready;
     const b=await evalPos(eng,fenB,18,2),a=await evalPos(eng,fenA,18,1);if(tok!==st.fTok)return;
@@ -730,7 +737,7 @@ function runPar(M,N){
   st.phase="setup";st.mode="play";render();
   let alive=N;
   const slot=async(k)=>{
-    const sf=makeEngine("lib/stockfish-19-lite-single.js"),rw=new Worker(rwPath());M.ws.push(()=>sf.kill(),()=>rw.terminate());
+    const sf=makeEngine(SF_PATH),rw=newRulesWorker();M.ws.push(()=>sf.kill(),()=>rw.terminate());
     await sf.ready;let rid=0;const tick=()=>{renderEng();if(st.watch===k&&st.match===M)showWatch()};
     const askRules=(sans)=>new Promise(res=>{const id=++rid;rw.onmessage=e=>{if(e.data.id===id)res(e.data.r)};rw.postMessage({id,startFen:STD,sans,depth:M.depth,ph:M.ph,cfg:M.cfg})});
     const opts=M.elo>=1320?["setoption name Skill Level value 20","setoption name UCI_LimitStrength value true","setoption name UCI_Elo value "+M.elo]:["setoption name UCI_LimitStrength value false","setoption name Skill Level value "+Math.round((M.elo-1000)/100)];
@@ -807,5 +814,4 @@ if(E){root.addEventListener("click",e=>{const a=e.target.closest("[data-wslot]")
   $("plGList").addEventListener("auxclick",e=>{if(e.button===1)opn(e)});
   $("plGList").addEventListener("click",e=>{if((e.ctrlKey||e.metaKey)&&opn(e)){e.stopImmediatePropagation();e.preventDefault()}},true)}
 };
-mountPlay("play","cc_games");
-mountPlay("engine","cc_eng_games",true);
+export default mountPlay;

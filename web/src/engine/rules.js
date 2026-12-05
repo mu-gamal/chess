@@ -1,5 +1,5 @@
 // Rules engine: your rules evaluate the position, a fixed alpha-beta search picks the move.
-(()=>{
+import FastBoard from "./board.js";
 const V={p:1,n:3,b:3,r:5,q:9,k:0};
 // REACH[type][sq]: squares a piece covers from sq on an empty board (sq = row*8+col, row 0 = rank 8).
 const REACH=(()=>{const ok=(r,c)=>r>=0&&r<8&&c>=0&&c<8,T={};
@@ -80,7 +80,7 @@ const chk=g=>g.inCheck?g.inCheck():g.isCheck();
 
 function best(g0,depth){
   // The search runs on the fast board (same rules and move order as chess.js); SAN comes from the real game.
-  const g=self.FastBoard?self.FastBoard.from(g0):g0,sanOf=m=>{const x=g0.moves({verbose:true}).find(y=>y.from===m.from&&y.to===m.to&&(y.promotion||"")===(m.promotion||""));return x?x.san:m.san};
+  const g=FastBoard.from(g0),sanOf=m=>{const x=g0.moves({verbose:true}).find(y=>y.from===m.from&&y.to===m.to&&(y.promotion||"")===(m.promotion||""));return x?x.san:m.san};
   PROF={};const T0=performance.now(),done=(o,stage)=>{o.stage=stage;PROF.total=performance.now()-T0;o.times=PROF;PROF=null;return o};
   let nodes=0;const ctx={me:g.turn(),ph:phaseOf(g),pro:{w:0,b:0}};
   g.history({verbose:true}).forEach(m=>{if(m.promotion)ctx.pro[m.color]++});
@@ -110,5 +110,5 @@ function best(g0,depth){
   return done({move:mv(bm),san:sanOf(bm),score:a,mate:Math.abs(a)>MATE/2,parts:ev.parts.map(p=>({name:p.name,id:p.id,v:p.v*side})),nodes,excluded},"eval");
 }
 const reset=()=>{DEF.forEach(d=>{const r=RULES.find(x=>x.id===d.id);if(!r)return;if(d.on!==undefined)r.on=d.on;if(d.weight!==undefined)r.weight=d.weight;if(d.vals)Object.assign(r.vals,d.vals);if(d.depth!==undefined)r.depth=d.depth;r.phase=d.phase});Object.assign(PH,DPH);save()};
-window.RuleEngine={rules:RULES,ph:PH,phaseOf,save,reset,best};
-})();
+const RuleEngine={rules:RULES,ph:PH,phaseOf,save,reset,best};
+export default RuleEngine;
