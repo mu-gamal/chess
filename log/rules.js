@@ -36,7 +36,7 @@ const RULES=[
         for(const q of p.cov){const t=B[q>>3][q&7];if(!t||t.color!==p.color)n++}
         s+=sg(p.color)*n}
       return s}},
-  {id:"hunt",name:"King hunt: close the enemy king's escape squares and find safe checks",info:"Counts the squares next to the enemy king that are closed: off the board, held by its own pieces or watched by mine (a piece checking along a line also closes the squares behind the king). Adds the squares my knights, bishops, rooks and queens can give check from in one move that the opponent does not watch",tier:"Eval",weight:10,on:true,
+  {id:"hunt",name:"King hunt: close the enemy king's escape squares and find safe checks",info:"Counts the squares next to the enemy king that are closed: off the board, held by its own pieces or watched by mine (a piece checking along a line also closes the squares behind the king). Adds the squares my knights, bishops, rooks and queens can give check from in one move that the opponent does not watch. Counts only when there is at least one such safe check",tier:"Eval",weight:10,on:true,
     fn:(g,ctx)=>{const {B,P}=analysis(g,ctx);let s=0;const ok=(a,b)=>a>=0&&a<8&&b>=0&&b<8;
       for(const col of["w","b"]){const EK=P.find(p=>p.type==="k"&&p.color!==col);if(!EK)continue;
         // My covered squares with the enemy king lifted off the board, so lines go through it.
@@ -53,7 +53,7 @@ const RULES=[
         for(const p of P){if(p.color!==col||p.type==="p"||p.type==="k")continue;
           for(const q of p.cov){const t=B[q>>3][q&7];if(t&&t.color===col||hc.has(q)||safe.has(q))continue;
             if(p.type==="q"?chk.b.has(q)||chk.r.has(q):chk[p.type].has(q))safe.add(q)}}
-        s+=sg(col)*(closed+safe.size)}
+        if(safe.size)s+=sg(col)*(closed+safe.size)}
       return s}},
   {id:"search",name:"Search: how many half-moves ahead to look",info:"Each half-move is one move by one side. Even depths end on the opponent's reply and are more accurate; odd depths end on my own move and are optimistic. Cost grows several times per extra half-move",tier:"Search",fixed:true,depth:3},
   {id:"order",name:"Tie-break",info:"Captures first (bigger victim, smaller attacker), then promotions, then the remaining moves in the order chess.js generates them (scanning the board from a8 to h1)",tier:"Last",fixed:true},
