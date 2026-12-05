@@ -15,25 +15,62 @@ function Goal({ k, from, to }) {
   )
 }
 
+// A big goal's name and target.
+function BigGoal({ k, v }) {
+  return (
+    <span className="gs">
+      <em>{k}</em>
+      <strong>{v}</strong>
+    </span>
+  )
+}
+
 // Goals and the daily list: shown for reference only.
 function Daily() {
   return (
     <>
       <div className="daily goals">
         <b>Goals</b>
-        <span className="gnext">
+        <span className="gnext main">
           <Goal from="1 Oct 2026" to="1 Oct 2027" />
           <u></u>
-          <Goal k="FIDE" from="0" to="1800" />
-          <u></u>
           <Goal k="Online" from="1600" to="2600" />
+          <u></u>
+          <Goal k="FIDE" from="0" to="1800" />
+        </span>
+        {/* Placeholder numbers, to be set. */}
+        <span className="gnext">
+          <Goal k="Engine" from="1500" to="2000" />
+        </span>
+        <span className="gnext">
+          <Goal k="My Engine" from="1000" to="0%" />
         </span>
       </div>
       <div className="daily goals">
         <b>Big goals</b>
-        <span>World #1</span>
-        <span>Beat the engine</span>
-        <span>Solve chess</span>
+        <span className="gnext">
+          <span className="gs">
+            <strong>World #1</strong>
+          </span>
+          <u></u>
+          <BigGoal k="Online" v="+3500" />
+          <u></u>
+          <BigGoal k="FIDE" v="+3000" />
+        </span>
+        <span className="gnext">
+          <span className="gs">
+            <strong>Beat the engine</strong>
+          </span>
+          <u></u>
+          <BigGoal k="Engine" v="Max" />
+        </span>
+        <span className="gnext">
+          <span className="gs">
+            <strong>Solve chess</strong>
+          </span>
+          <u></u>
+          <BigGoal k="My Engine" v="100%" />
+        </span>
       </div>
       <div className="daily">
         <b>Daily</b>

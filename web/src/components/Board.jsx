@@ -92,6 +92,19 @@ export default function Board({ api }) {
     t.getBoundingClientRect()
     t.style.transition = 'transform .15s ease-out'
     t.style.transform = ''
+
+    // After the slide the piece goes back under the arrows and badges.
+    let tm = 0
+
+    const end = () => {
+      clearTimeout(tm)
+      t.removeEventListener('transitionend', end)
+      t.style.transition = ''
+      t.style.zIndex = ''
+    }
+
+    t.addEventListener('transitionend', end)
+    tm = setTimeout(end, 200)
   })
 
   return (

@@ -271,8 +271,10 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border-color: var(--accent);
   color: var(--muted);
+}
+.daily .gnext.main {
+  border-color: var(--accent);
 }
 .daily .gnext em {
   font-style: normal;

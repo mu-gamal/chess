@@ -2113,70 +2113,151 @@ select.eng-pre {
 .eng .pl-left > #plSaved::before {
   display: none;
 }
-#plMList .gv {
-  color: var(--text);
+/* Max games table. */
+.mx-wrap {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  /* Scrolls sideways on narrow screens instead of cutting columns off. */
+  overflow-x: auto;
+}
+/* Moves, Collapse move and Accuracy: numbers, centred. */
+.mx-tab th:nth-child(3),
+.mx-tab th:nth-child(4),
+.mx-tab th:nth-child(5),
+.mx-tab tr[data-gid] td:nth-child(3),
+.mx-tab tr[data-gid] td:nth-child(4),
+.mx-tab tr[data-gid] td:nth-child(5) {
+  text-align: center;
+}
+.mx-tab {
+  width: 100%;
+  border-collapse: collapse;
+  border: 0;
+  border-radius: 0;
+  font-size: 13px;
+}
+.mx-tab tr:last-child td {
+  border-bottom: 0;
+}
+.mx-tab th {
+  position: static;
+  box-shadow: none;
+  background: none;
+  text-align: left;
+  font-size: 11px;
   font-weight: 600;
+  color: var(--muted);
+  padding: 4px 5px;
+  border-bottom: 1px solid var(--line);
 }
-#plMList .gmk {
-  font-family: inherit;
-  flex: 1;
-  min-width: 120px;
-  padding: 3px 8px;
-  font-size: 12px;
-  height: auto;
-  margin: 0 4px;
-}
-#plMList .gc {
-  display: inline-block;
-  flex: none;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  margin: 0 6px 0 2px;
-  border: 1px solid #888;
-}
-#plMList .gc-w {
-  background: #f2f0e8;
-}
-#plMList .gc-b {
-  background: #1b1b1b;
-}
-#plMList .pl-gi.mx {
-  gap: 8px;
-}
-#plMList .grs {
-  margin-left: 0;
-}
-#plMList .mx-c {
-  min-width: 68px;
-}
-#plMList .mx-a {
-  min-width: 92px;
-}
-#plMList .mx-na {
-  min-width: 68px;
-}
-#plMList .gd {
-  opacity: 0.7;
+.mx-tab td {
+  padding: 5px 5px;
   white-space: nowrap;
+  vertical-align: middle;
 }
-#plMList .gr {
-  width: 32px;
+.mx-tab tbody tr[data-gid] {
+  cursor: pointer;
 }
-#plMList .mx-day {
+.mx-tab tbody tr[data-gid]:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.mx-tab .mx-day td {
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
   padding: 10px 8px 4px;
 }
-#plMList .mx-day:first-child {
-  padding-top: 2px;
+/* Sized in em, so the box grows with the number when the text is zoomed: 34 × 20 at 12px. */
+.mx-tab .gr {
+  display: inline-block;
+  min-width: 2.834em;
+  height: 1.667em;
+  line-height: 1.667em;
+  text-align: center;
+  border-radius: 0.5em;
+  vertical-align: middle;
+  font-weight: 700;
+  font-size: 12px;
+  color: #fff;
 }
-#plMList .gd {
-  min-width: 64px;
-  text-align: right;
+.mx-tab .gc {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  margin-right: 6px;
+  border: 1px solid #888;
+  vertical-align: -1px;
 }
-#plMList .mx-a {
-  border-left: 1px solid var(--border, #444);
-  padding-left: 10px;
+.mx-tab .gc-w {
+  background: #f2f0e8;
+}
+.mx-tab .gc-b {
+  background: #1b1b1b;
+}
+.mx-tab td.na {
+  color: var(--muted);
+}
+.mx-tab .gmk {
+  font-family: inherit;
+  width: 100%;
+  min-width: 90px;
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 12px;
+  height: auto;
+}
+.mx-tab td.x {
+  width: 1px;
+}
+.mx-tab .gx {
+  background: none;
+  border: 0;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+  opacity: 0;
+}
+.mx-tab tr:hover .gx {
+  opacity: 1;
+}
+.mx-tab .gx:hover {
+  color: #ff7769;
+}
+.mx-tab .gq {
+  color: var(--muted);
+  font-size: 12px;
+  margin-right: 6px;
+}
+.mx-tab .pl-btn.gy,
+.mx-tab .pl-btn.gn {
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+  min-width: 0;
+  margin: 0 0 0 4px;
+}
+.mx-tab .pl-btn.gy {
+  background: #c94f4f;
+  border-color: #c94f4f;
+}
+.mx-tab td.acc {
+  font-weight: 700;
+}
+.mx-tab td.acc .pct {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 1px;
+}
+.mx-tab .cm {
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mx-tab .cm:hover {
+  background: var(--line);
 }
