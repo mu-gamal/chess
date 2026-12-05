@@ -3,7 +3,7 @@ import RuleEngine from '../engine/rules.js'
 import PIECES from '../data/pieces.js'
 import OPENINGS from '../data/openings.js'
 import { makeEngine, playSearch, evalPos } from '../engine/stockfish.js'
-import { winp, gameAcc, classifyMove } from './analysis.js'
+import { classifyMove } from './analysis.js'
 import {
   gKey,
   evTxt,
@@ -20,25 +20,8 @@ import {
   xSum,
 } from './explain.js'
 import { createSound } from './sound.js'
-import {
-  lineF,
-  fmtEv,
-  FIG,
-  fmtT,
-  fmt,
-  esc,
-  MAXE,
-  sfN,
-  vsH,
-  tier,
-  fmtDur,
-  rtR,
-  packWhy,
-  addRt,
-  perfOf,
-  f2,
-} from './format.js'
-import { badge, MARK } from './badges.js'
+import { lineF, MAXE, sfN, tier, rtR, packWhy, addRt, f2 } from './format.js'
+import { MARK } from './badges.js'
 
 const BASE = import.meta.env.BASE_URL,
   SF_PATH = BASE + 'stockfish/stockfish-19-lite-single.js'
@@ -120,34 +103,7 @@ const mountPlay = (rootId, gk, E) => {
     rcAt: 0,
   }
 
-  root.innerHTML = `<div class="pl-left"><div class="pl-wrap" id="plWrap"><div class="pl-eval" id="plEval"><div class="w"></div><div class="v"></div></div><div class="board pl-b" id="plB"></div><div class="pl-promo" id="plPromo"></div></div>
-<div class="pl-tools"><div class="pl-tbtn"><button id="plGear" title="Settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.3 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.3 2.6h4l.3-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button><button id="plFlip" title="Flip board"><svg viewBox="0 0 24 24"><path d="M7 3 3 7h3v9h2V7h3zM17 21l4-4h-3V8h-2v9h-3z"/></svg></button></div>
-<div class="pl-pop" id="plPop"><label><span>Sound</span><input type="checkbox" id="plSound"></label><label><span>Show legal moves</span><input type="checkbox" id="plLegal"></label><label><span>Evaluation bar</span><input type="checkbox" id="plEvalOn"></label><label><span>Wood board</span><input type="checkbox" id="plWood"></label><label><span>Move icons on board</span><input type="checkbox" id="plBadges"></label><label><span>Suggested moves</span><select id="plLines"></select></label><label><span>Level icons</span><select id="plIcons"><option value="pieces">Pieces</option><option value="emoji">Emoji</option></select></label></div><div class="pl-cap" id="plCapT"></div><div class="pl-cap bot" id="plCapB"></div></div></div>
-<div class="pl-split" id="plSplit"></div><div class="pl-side" id="plSide">
-<div id="plSetup" class="pl-sec">
-${E ? '' : `<div class="pl-card"><div class="pl-lbl">Play as</div><div class="seg" id="plColor"><button data-v="w">White</button><button data-v="r" class="on">Random</button><button data-v="b">Black</button></div></div>`}
-${E ? '' : `<div class="pl-card"><div class="pl-lbl">Time control</div><div class="seg" id="plTc"><button data-v="none" class="on">No clock</button><button data-v="10+5">10+5</button><button data-v="15+10">15+10</button></div></div>`}
-${E ? '' : `<div class="pl-card"><div class="pl-lbl">Engine strength <span class="pl-evr"><span id="plAv"></span><span id="plElo">1000</span></span></div><input type="range" id="plStr" min="1000" max="3200" step="100" value="1000"><div class="pl-ticks"><span>1000</span><span class="pl-lw" id="plLw"></span><span>Max</span></div></div>`}
-${E ? `<div class="pl-card" id="plSteps"><div class="pl-lbl"><div>Steps <span id="plRCnt" class="eng-mut"></span></div><div class="eng-clr" id="plClr"></div></div><div class="tscroll"><table class="eng-rules"><thead><tr><th>#</th><th>Step</th><th>Tier</th><th></th><th>On</th></tr></thead><tbody id="plRules"></tbody></table></div></div><div class="pl-card eng-m"><div class="pl-lbl">Match</div><div class="eng-row"><span>Play as</span><div class="seg" id="plColor"><button data-v="w">White</button><button data-v="r" class="on">Random</button><button data-v="b">Black</button></div></div><div class="eng-str"><div class="eng-row"><span>Stockfish strength</span><span class="pl-evr"><span id="plAv"></span><span id="plElo">1000</span></span></div><input type="range" id="plStr" min="1000" max="3100" step="100" value="1000"><div class="pl-ticks"><span>1000</span><span class="pl-lw" id="plLw"></span><span>3100</span></div></div><div class="eng-rr"><div class="eng-row"><span>Games</span><input class="pl-in" id="plGames" type="number" min="1" max="500" value="200"></div><div class="eng-row"><span>Parallel</span><input class="pl-in" id="plPar" type="number" min="1" max="10" value="10"></div></div><button class="pl-btn main" id="plNew">Start match</button></div>` : `<button class="pl-btn main" id="plNew">Start game</button>`}${E ? `<div class="pl-card" id="plMatchS"></div>` : ''}
-${E ? '' : `<div class="pl-card" id="plAnaCard"><div class="pl-lbl">Analyze</div><textarea class="pl-in" id="plImp" rows="3" spellcheck="false" placeholder="Paste PGN or FEN"></textarea><div class="pl-err" id="plImpErr"></div><button class="pl-btn" id="plImpGo">Analyze</button></div>`}
-${E ? '' : `<div class="pl-card" id="plMax" style="display:none"></div>`}
-<div class="pl-card" id="plSaved" style="display:none"></div>
-</div>
-<div id="plGame" class="pl-sec">
-<div class="pl-clocks" id="plClocks"><div class="pl-clock" id="plClkTop"><span class="n"></span><span class="t"></span></div><div class="pl-clock" id="plClkBot"><span class="n"></span><span class="t"></span></div></div>
-<div class="pl-top"><div class="pl-status" id="plStatus"></div><span class="pl-lvl" id="plLvl"></span><button class="pl-btn pl-ico" id="plAnalyze" title="Analyze"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button><button class="pl-btn" id="plCopy">Copy PGN</button><button class="pl-btn main pl-again" id="plAgainTop">New game</button><div class="pl-rsw"><button class="pl-btn" id="plResign">Resign</button><div class="pl-rpop" id="plModal"><div class="pl-mt">Resign this game?</div><div class="pl-mrow"><button class="pl-btn" id="plMNo">Cancel</button><button class="pl-btn danger" id="plMYes">Resign</button></div></div></div></div>
-${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></div>` : ''}<div class="pl-card pl-moves"><div class="pl-open" id="plOpen"></div><div class="pl-mv" id="plMoves"></div><div class="pl-nav"><button data-n="first" title="First"><svg viewBox="0 0 24 24"><path d="M18.4 6.4 17 5l-7 7 7 7 1.4-1.4L12.8 12zM11.4 6.4 10 5l-7 7 7 7 1.4-1.4L5.8 12z"/></svg></button><button data-n="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M15.4 6.4 14 5l-7 7 7 7 1.4-1.4L9.8 12z"/></svg></button><button data-n="next" title="Next"><svg viewBox="0 0 24 24"><path d="M8.6 17.6 10 19l7-7-7-7-1.4 1.4 5.6 5.6z"/></svg></button><button data-n="last" title="Last"><svg viewBox="0 0 24 24"><path d="M5.6 17.6 7 19l7-7-7-7-1.4 1.4 5.6 5.6zM12.6 17.6 14 19l7-7-7-7-1.4 1.4 5.6 5.6z"/></svg></button></div></div>
-<div class="pl-card pl-anal" id="plAnal"><svg id="plGraph" viewBox="0 0 300 70" preserveAspectRatio="none"></svg><div class="pl-tip" id="plTip"></div><div class="pl-move-head"><div class="pl-best" id="plBest"></div><div class="pl-exw" id="plExW"></div><div class="pl-explain-body" id="plExBody"></div></div><div class="pl-cands" id="plCands"></div><div class="pl-sum" id="plSum"></div></div>
-</div>
-</div>`
-
   const $ = (id) => root.querySelector('#' + id)
-  if (E) {
-    root.classList.add('eng')
-    const L0 = root.querySelector('.pl-left')
-    L0.appendChild($('plSteps'))
-    L0.appendChild($('plSaved'))
-  }
 
   const exOf = (L) =>
     E && st.phase === 'setup' ? 72 : L.offsetWidth - $('plB').offsetWidth
@@ -254,7 +210,7 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
     return FILES[f] + (8 - r)
   }
 
-  function render() {
+  function boardView() {
     const EX = canEx(),
       CS = curState(),
       A = EX ? CS.g : live() ? st.game : null
@@ -283,7 +239,7 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
         }),
       )
     }
-    let html = ''
+    const sqs = []
     for (let dr = 0; dr < 8; dr++)
       for (let df = 0; df < 8; df++) {
         const s = sqName(dr, df),
@@ -306,13 +262,6 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
         )
           cls.push('mv')
         const d = dests.get(s)
-        let lab = ''
-        if (df === 0) lab += `<span class="crd rk">${s[1]}</span>`
-        if (dr === 7) lab += `<span class="crd fl">${s[0]}</span>`
-
-        const pc = p
-          ? `<img class="pc${st.drag && st.drag.from === s ? ' ghosted' : ''}" draggable="false" src="${PIECES[p.color === 'w' ? p.type.toUpperCase() : p.type]}" alt="">`
-          : ''
 
         const bc =
           SET.badges && st.cv < 0 && !st.hov && lm && lm.to === s
@@ -323,7 +272,20 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
                 : null
             : null
 
-        html += `<div class="${cls.join(' ')}" data-sq="${s}">${st.marks[s] ? `<span class="mkq ${st.marks[s]}"></span>` : ''}${pc}${d ? `<span class="${p ? 'cap' : 'dot'}"></span>` : ''}${bc ? `<span class="sqb">${badge(bc)}</span>` : ''}${chk === s && g.isCheckmate() ? `<span class="sqb kmw"><span class="cb kmate"><svg viewBox="0 0 24 24"><g transform="rotate(180 12 12)" fill="#fff"><rect x="11" y="2.5" width="2" height="5.5" rx=".5"/><rect x="9" y="4" width="6" height="2" rx=".5"/><path d="M4.5 12.5C4.5 9.5 7.5 8.5 9.5 9.5L12 11l2.5-1.5c2-1 5 0 5 3 0 2-1.6 3.7-2.3 5H6.8c-.7-1.3-2.3-3-2.3-5Z"/><rect x="6" y="18.6" width="12" height="2.6" rx="1"/></g></svg></span></span>` : ''}${lab}</div>`
+        sqs.push({
+          s,
+          cls: cls.join(' '),
+          pc: p
+            ? PIECES[p.color === 'w' ? p.type.toUpperCase() : p.type]
+            : null,
+          ghost: !!(st.drag && st.drag.from === s),
+          mark: st.marks[s],
+          dest: d ? (p ? 'cap' : 'dot') : null,
+          bc,
+          mate: chk === s && g.isCheckmate(),
+          rk: df === 0 ? s[1] : null,
+          fl: dr === 7 ? s[0] : null,
+        })
       }
 
     const lv = (st.mode === 'fen' || st.cv >= 0) && LIVE[g.fen()],
@@ -338,46 +300,21 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
             ? st.anal.bestUci[st.view]
             : null
 
-    B.innerHTML =
-      html + arrows(st.hov ? [st.hov] : [...(au ? [au] : []), ...st.arrows])
-
-    if (st.anim) {
-      const an = st.anim,
-        t = B.querySelector(`.sq[data-sq="${an.to}"] .pc`),
-        fs = B.querySelector(`.sq[data-sq="${an.from}"]`),
-        ts = B.querySelector(`.sq[data-sq="${an.to}"]`)
-
-      if (t && fs && ts) {
-        const a = fs.getBoundingClientRect(),
-          b = ts.getBoundingClientRect()
-
-        t.style.transition = 'none'
-        t.style.transform = `translate(${a.left - b.left}px,${a.top - b.top}px)`
-        t.style.zIndex = 5
-        t.getBoundingClientRect()
-        t.style.transition = 'transform .15s ease-out'
-        t.style.transform = ''
-      }
+    return {
+      sqs,
+      arrows: st.hov ? [st.hov] : [...(au ? [au] : []), ...st.arrows],
+      pv: st.arPv,
     }
-    st.anim = null
-    $('plWrap').classList.toggle('idle', st.phase === 'setup')
-    root.classList.toggle('setup', st.phase === 'setup')
-    $('plWrap').classList.toggle('side', st.cv >= 0)
-    $('plSetup').style.display = st.phase === 'setup' ? '' : 'none'
-    $('plGame').style.display = st.phase === 'game' ? '' : 'none'
-
-    $('plClocks').style.display =
-      st.tc === 'none' || st.mode !== 'play' ? 'none' : ''
-
-    renderCaps(g)
-    renderEval()
-    renderMoves()
-    renderClocks()
-    renderStatus()
-    renderAnal()
   }
 
-  function renderCaps(g) {
+  function render() {
+    renderEval()
+  }
+
+  function caps(side) {
+    if (st.phase === 'setup') return null
+    const g = curState().g
+
     const V = { p: 1, n: 3, b: 3, r: 5, q: 9 },
       cnt = (gg) => {
         const c = {
@@ -416,75 +353,23 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
       const other = lost(by),
         used = {}
 
-      return (
-        lost(victim)
-          .map((t) => {
-            const k = (used[t] = (used[t] || 0) + 1),
-              hi = k > other.filter((x) => x === t).length
+      const imgs = lost(victim).map((t) => {
+        const k = (used[t] = (used[t] || 0) + 1),
+          hi = k > other.filter((x) => x === t).length
 
-            return `<img class="${victim === 'b' ? 'bk' : ''}${hi ? ' up' : ''}" src="${PIECES[victim === 'w' ? t.toUpperCase() : t]}" alt="">`
-          })
-          .join('') + (d > 0 ? `<span class="cpd">+${d}</span>` : '')
-      )
+        return {
+          cls: `${victim === 'b' ? 'bk' : ''}${hi ? ' up' : ''}`,
+          src: PIECES[victim === 'w' ? t.toUpperCase() : t],
+        }
+      })
+
+      return { imgs, d }
     }
 
     const top = st.flip ? 'w' : 'b',
       bot = st.flip ? 'b' : 'w'
 
-    $('plCapT').innerHTML = st.phase === 'setup' ? '' : box(top)
-    $('plCapB').innerHTML = st.phase === 'setup' ? '' : box(bot)
-  }
-
-  function arrows(list, pv) {
-    if (!list.length) return ''
-
-    const xy = (q) => {
-      let f = FILES.indexOf(q[0]),
-        r = 8 - +q[1]
-
-      if (st.flip) {
-        f = 7 - f
-        r = 7 - r
-      }
-      return [f + 0.5, r + 0.5]
-    }
-
-    const one = (u) => {
-      const [x1, y1] = xy(u.slice(0, 2)),
-        [x2, y2] = xy(u.slice(2, 4))
-
-      const dx = x2 - x1,
-        dy = y2 - y1
-
-      const pts = [[x1, y1]]
-      if (Math.abs(dx) * Math.abs(dy) === 2) {
-        Math.abs(dx) > Math.abs(dy) ? pts.push([x2, y1]) : pts.push([x1, y2])
-      }
-      pts.push([x2, y2])
-
-      const [ax, ay] = pts[pts.length - 2],
-        L = Math.hypot(x2 - ax, y2 - ay),
-        ux = (x2 - ax) / L,
-        uy = (y2 - ay) / L,
-        px = -uy,
-        py = ux
-
-      const [sx, sy] = pts[1],
-        L0 = Math.hypot(sx - x1, sy - y1)
-
-      pts[0] = [x1 + ((sx - x1) / L0) * 0.42, y1 + ((sy - y1) / L0) * 0.42]
-
-      const hl = pv ? 0.38 : 0.42,
-        hh = pv ? 0.23 : 0.26,
-        bx = x2 - ux * hl,
-        by = y2 - uy * hl
-
-      pts[pts.length - 1] = [bx + ux * 0.02, by + uy * 0.02]
-      const f = (v) => v.toFixed(3)
-      return `<g><polyline points="${pts.map((p) => p.map(f).join(',')).join(' ')}"/><polygon points="${f(bx + px * hh)},${f(by + py * hh)} ${f(x2)},${f(y2)} ${f(bx - px * hh)},${f(by - py * hh)}"/></g>`
-    }
-
-    return `<svg class="pl-arrow${pv ? ' pv' : ''}" viewBox="0 0 8 8">${list.map(one).join('')}</svg>`
+    return box(side === 'top' ? top : bot)
   }
 
   function evalOf(i) {
@@ -560,10 +445,7 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
   }
 
   function renderEval() {
-    const wrap = $('plWrap')
-    const show = !!st.anal || SET.evalbar || st.mode === 'fen'
-    wrap.classList.toggle('haseval', show)
-    if (!show) return
+    if (!(st.anal || SET.evalbar || st.mode === 'fen')) return
     let e
     if (st.anal && st.cv < 0) e = evalOf(st.view)
     else {
@@ -575,128 +457,14 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
   }
 
   function drawBar(e) {
-    const bar = $('plEval')
-    bar.classList.toggle('flip', st.flip)
     if (!e) return
-
-    let pct = 50,
-      txt = ''
-
-    if (e) {
-      if (e.mate !== undefined) {
-        pct = e.mate > 0 ? 100 : e.mate < 0 ? 0 : e.cp > 0 ? 100 : 0
-        txt = e.mate === 0 ? '#' : 'M' + Math.abs(e.mate)
-      } else {
-        pct = winp(e.cp)
-        txt = (Math.abs(e.cp) / 100).toFixed(1)
-      }
-    }
-    bar.querySelector('.w').style.height = pct + '%'
-    const v = bar.querySelector('.v')
-    v.textContent = txt
-    v.className = 'v ' + (pct >= 50 ? 'bot' : 'top')
+    st.bar = e
+    bump()
   }
 
-  function renderMoves() {
-    const h = hist()
-    let html = ''
-    const mx = Math.max(1, ...st.times.filter((x) => x !== undefined))
-
-    const GL = {
-      w: { n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' },
-      b: { n: '♘', b: '♗', r: '♖', q: '♕', k: '♔' },
-    }
-
-    const cell = (j) => {
-      if (j < 0 || j >= h.length) return `<span class="mvc empty"></span>`
-      const m = h[j]
-
-      const c =
-        st.mode === 'fen'
-          ? st.fcls[j + 1] || null
-          : st.anal && st.anal.cls
-            ? st.anal.cls[j + 1]
-            : null
-
-      const isFig = m.piece !== 'p' && !m.san.startsWith('O-')
-      const san = isFig ? m.san.slice(1) : m.san
-
-      const fig = isFig
-        ? `<span class="fig">${GL[m.color][m.piece]}</span>`
-        : ''
-
-      const show = c === 'best' || c === 'blun' || c === 'bril' || c === 'great'
-
-      const wy = st.why && st.why[j],
-        tp = wy != null ? ` data-tip="${esc(whyText(wy, st.wo))}"` : ''
-
-      return `<span class="mvc${c ? ' t-' + c : ''}" data-ply="${j + 1}"${tp}><span class="cbs">${show ? badge(c) : ''}</span><span class="mvx${st.cv < 0 && st.view === j + 1 ? ' cur' : ''}">${fig}${san}</span></span>`
-    }
-
-    const tb = (j) => {
-      const t = st.times[j]
-      if (j < 0 || j >= h.length || t === undefined)
-        return `<span class="tb"></span>`
-      return `<span class="tb"><span class="tbw"><span class="tbar ${h[j].color}" style="width:${Math.max(4, Math.round((t / mx) * 100))}%"></span></span><span class="tv">${fmtT(t)}</span></span>`
-    }
-
-    const o = sOff(),
-      n0 = sNum()
-
-    const vline = (v, vi) => {
-      const t0 = fenAt(v.base).turn()
-      return `<div class="mvvar">${v.moves
-        .map((m, t) => {
-          const w = (t0 === 'w') === (t % 2 === 0),
-            num = plyNo(v.base + 1 + t)
-
-          return `${w ? `<span class="vn">${num}.</span>` : t === 0 ? `<span class="vn">${num}...</span>` : ''}<span class="vm${st.cv === vi && st.ck === t + 1 ? ' cur' : ''}" data-v="${vi}" data-k="${t + 1}">${m}</span>`
-        })
-        .join('')}</div>`
-    }
-
-    for (let k = 0; k < h.length + o; k += 2) {
-      html += `<div class="mvr${(k / 2) % 2 ? ' alt' : ''}"><span class="mvn">${n0 + k / 2}.</span>${cell(k - o)}${cell(k + 1 - o)}<span class="mvts">${tb(k - o)}${tb(k + 1 - o)}</span></div>`
-
-      st.vars.forEach((v, vi) => {
-        if (v.base === k - o || v.base === k - o + 1) html += vline(v, vi)
-      })
-    }
-
-    st.vars.forEach((v, vi) => {
-      if (v.base >= h.length) html += vline(v, vi)
-    })
-
-    const mv = $('plMoves')
-    const st0 = mv.scrollTop
-    mv.innerHTML = html
-    mv.scrollTop = st0
-    {
-      const BK = OPENINGS
-      const g = newG()
-      let nm = ''
-      for (const m of h) {
-        g.move(m.san)
-        const k = g.fen().split(' ').slice(0, 4).join(' ')
-        if (BK[k]) nm = BK[k]
-      }
-      const el = $('plOpen')
-      el.textContent = nm
-      el.style.display = nm ? '' : 'none'
-    }
-    const cur = mv.querySelector('.cur')
-    if (cur) {
-      const r = (cur.closest('.mvr,.mvvar') || cur).getBoundingClientRect(),
-        b = mv.getBoundingClientRect()
-
-      if (r.top < b.top) mv.scrollTop -= b.top - r.top
-      else if (r.bottom > b.bottom) mv.scrollTop += r.bottom - b.bottom
-    } else if (st.cv < 0 && st.view === h.length) mv.scrollTop = mv.scrollHeight
-  }
-
-  function candHtml(a, i) {
+  function cands(a, i) {
     const al = a.alts && a.alts[i - 1]
-    if (!al || !al.length) return ''
+    if (!al || !al.length) return []
 
     const fen = fenAt(i - 1).fen(),
       o = []
@@ -709,15 +477,17 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
           promotion: x.u[4],
         })
 
-        const isFig = m.piece !== 'p' && !m.san.startsWith('O-'),
-          san = isFig ? m.san.slice(1) : m.san
+        const isFig = m.piece !== 'p' && !m.san.startsWith('O-')
 
-        o.push(
-          `<button class="cand" data-u="${x.u}"><span class="cev">${fmtEv(x.e)}</span><span class="csan">${isFig ? `<span class="fig">${FIG[m.piece]}</span>` : ''}${san}</span></button>`,
-        )
+        o.push({
+          u: x.u,
+          e: x.e,
+          fig: isFig ? m.piece : null,
+          san: isFig ? m.san.slice(1) : m.san,
+        })
       } catch (e) {}
     }
-    return o.join('')
+    return o
   }
 
   function playCand(u) {
@@ -740,173 +510,6 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
       return 2000
     }
   }
-
-  function updLinesOpts() {
-    const sel = $('plLines')
-    if (!sel) return
-    const n = st.phase === 'game' && hist().length ? hist().length : 40
-    for (let k = 2; k <= 5; k++) {
-      const sec = Math.round(
-          ((n + 1) * tppBase() * lineF(Math.max(2, k))) / 1000,
-        ),
-        t =
-          sec < 60
-            ? sec + 's'
-            : Math.floor(sec / 60) +
-              'm ' +
-              String(sec % 60).padStart(2, '0') +
-              's',
-        txt = `${k} (~${t})`
-
-      let o = sel.options[k - 2]
-      if (!o) {
-        o = new Option(txt, k)
-        sel.add(o)
-      } else if (o.text !== txt) o.text = txt
-    }
-    if (SET.lines < 2) SET.lines = 2
-    if (+sel.value !== SET.lines) sel.value = SET.lines
-  }
-
-  function renderClocks() {
-    const top = st.flip ? 'w' : 'b',
-      bot = st.flip ? 'b' : 'w'
-
-    const clocks = [
-      ['plClkTop', top],
-      ['plClkBot', bot],
-    ]
-
-    clocks.forEach(([id, c]) => {
-      const el = $(id)
-      el.querySelector('.n').textContent = c === st.user ? 'You' : 'Engine'
-      el.querySelector('.t').textContent = fmt(st.clock[c])
-      el.classList.toggle('on', st.running && !st.over && st.game.turn() === c)
-      el.classList.toggle('low', st.clock[c] < 20000)
-    })
-  }
-
-  function renderStatus() {
-    let t
-    if (st.over) t = st.over
-    else if (st.analyzing) t = ''
-    else if (E)
-      t =
-        st.game.turn() === st.user
-          ? 'Rules engine thinking…'
-          : 'Stockfish thinking…'
-    else if (st.thinking) t = 'Engine is thinking…'
-    else t = st.game.turn() === st.user ? 'Your move' : 'Engine to move'
-    if (st.analyzing) t = st.analyzing
-    const pm = st.mode === 'play'
-    if (!pm)
-      t = st.analyzing || (st.mode === 'fen' ? 'Analysis board' : st.title)
-    {
-      const P = $('plStatus')
-      if (!pm && st.mode === 'pgn' && st.vs && !st.analyzing)
-        P.innerHTML = vsH(st.vs.w, st.vs.b)
-      else P.textContent = t
-    }
-
-    $('plLvl').innerHTML = pm
-      ? `${eAv(st.gameElo || st.elo)}<b>${sfN(st.gameElo || st.elo)}</b>`
-      : ''
-
-    $('plResign').parentElement.style.display = st.over || !pm ? 'none' : ''
-    $('plAgainTop').style.display = !pm || st.over ? '' : 'none'
-    const aDone = !!(st.anal && st.anal.done)
-    $('plAnalyze').title = aDone ? 'Re-analyze' : 'Analyze'
-    $('plAnalyze').style.display = aDone || st.over || !pm ? '' : 'none'
-    $('plCopy').style.display = hist().length && (st.over || !pm) ? '' : 'none'
-    $('plAnalyze').disabled = !!st.analyzing || hist().length === 0
-  }
-
-  function renderAnal() {
-    const box = $('plAnal')
-    const a = st.anal
-    box.style.display = a && a.done ? '' : 'none'
-    if (!a || !a.done) return
-
-    const h = hist(),
-      n = h.length,
-      W = 300,
-      H = 70
-
-    const pts = []
-    for (let i = 0; i <= n; i++) {
-      const e = a[i]
-
-      const p = e
-        ? e.mate !== undefined
-          ? e.cp > 0
-            ? 100
-            : 0
-          : winp(e.cp)
-        : 50
-
-      pts.push([n ? (i / n) * W : 0, H - (p / 100) * H])
-    }
-    const line = pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')
-    const x = n ? (st.view / n) * W : 0
-
-    $('plGraph').innerHTML =
-      `<polygon class="g-area" points="0,${H} ${line} ${W},${H}"/><line class="g-mid" x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/><polyline class="g-line" points="${line}"/><line class="g-cur" x1="${x}" y1="0" x2="${x}" y2="${H}"/><line class="g-hov" id="gHov" x1="0" y1="0" x2="0" y2="${H}" style="display:none"/>`
-
-    const c = a.cls[st.view],
-      bm = a.bestSan[st.view]
-
-    {
-      const cand = st.view > 0 ? candHtml(a, st.view) : '',
-        top = c === 'book' || c === 'best' || c === 'bril' || c === 'great'
-
-      $('plBest').innerHTML =
-        st.view > 0 && c
-          ? `${badge(c)}<span class="${c}">${MARK[c][1]}</span>${!cand && !top && bm ? `, best was <b>${bm}</b>` : ''}`
-          : ''
-
-      {
-        const el = $('plCands')
-        if (el.innerHTML !== cand) el.innerHTML = cand
-      }
-    }
-    renderExplain()
-
-    const metrics = [
-      ['bril', 'Brilliant'],
-      ['great', 'Great'],
-      ['best', 'Best'],
-      ['good', 'Good'],
-      ['inacc', 'Inaccuracies'],
-      ['blun', 'Blunders'],
-    ]
-
-    const sides = [
-        ['White', 'w'],
-        ['Black', 'b'],
-      ],
-      AC = gameAcc(a, h)
-
-    const rows = sides.map(([label, color]) => {
-      const counts = Object.fromEntries(metrics.map(([key]) => [key, 0]))
-      for (let i = 1; i <= n; i++)
-        if (h[i - 1].color === color && counts[a.cls[i]] !== undefined)
-          counts[a.cls[i]]++
-
-      const player =
-        (st.vs && st.vs[color]) ||
-        (st.hd && st.hd[label]) ||
-        (st.mode === 'play' && st.user !== color
-          ? `Stockfish (${sfN(st.gameElo || st.elo)})`
-          : 'You')
-
-      return { label, color, player, counts, acc: AC[color] }
-    })
-
-    $('plSum').innerHTML =
-      `<div class="pl-sum-frame"><table class="pl-sum-table"><thead><tr><th aria-label="Player"></th><th class="acc" title="Accuracy"><span class="pl-sum-label">Accuracy</span></th>${metrics.map(([key, name]) => `<th class="${key}" title="${name}"><span class="pl-sum-label">${name}</span></th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><th class="${r.color === 'w' ? 'pw' : 'pb'}" title="${esc(r.player)}">${esc(r.player)}</th><td class="acc">${r.acc == null ? '–' : r.acc.toFixed(1)}</td>${metrics.map(([key]) => `<td class="${key}">${r.counts[key]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
-  }
-
-  // Accuracy (Lichess formula): win% per position, per-move accuracy, then mean of volatility-weighted and harmonic means.
 
   const RES = () =>
     /you win/i.test(st.over)
@@ -1088,7 +691,7 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
 
     saveGames(a)
     st.gid = id
-    renderSaved()
+    bump()
   }
 
   function storeImport() {
@@ -1140,28 +743,19 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
     if (E) {
       try {
         const v = +localStorage.getItem('cc_eng_elo')
-        if (v >= 1000 && v <= 3100) {
-          st.elo = v
-          $('plStr').value = v
-          $('plElo').textContent = v
-          updAv()
-        }
+        if (v >= 1000 && v <= 3100) st.elo = v
       } catch (e) {}
       return
     }
 
     const g = loadGames()
-        .filter(
-          (g) => !g.kind && g.elo && g.res === (g.user === 'w' ? '1-0' : '0-1'),
-        )
-        .sort((a, b) => b.elo - a.elo)[0],
-      e = g ? Math.min(MAXE, g.elo + 100) : 1000
+      .filter(
+        (g) => !g.kind && g.elo && g.res === (g.user === 'w' ? '1-0' : '0-1'),
+      )
+      .sort((a, b) => b.elo - a.elo)[0]
 
-    st.elo = e
-    $('plStr').value = e
-    $('plElo').textContent = sfN(e)
-    updAv()
-    $('plLw').textContent = g ? `Best win: ${g.elo}` : ''
+    st.elo = g ? Math.min(MAXE, g.elo + 100) : 1000
+    st.bestWin = g ? g.elo : 0
   }
 
   const eAv = (e) => {
@@ -1169,11 +763,6 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
     return SET.icons === 'emoji'
       ? `<span class="eav emo" style="background:${t.c}${e >= MAXE ? ';box-shadow:0 0 0 1.5px #d4a843' : ''}" title="${t.n}">${t.e}</span>`
       : `<span class="eav" style="background:${t.c}${e >= MAXE ? ';box-shadow:0 0 0 1.5px #d4a843' : ''}" title="${t.n}"><img src="${PIECES[t.p]}" alt=""></span>`
-  }
-
-  function updAv() {
-    const e = st.elo
-    $('plAv').innerHTML = `${eAv(e)}<span class="eavn">${tier(e).n}</span>`
   }
 
   const loadB = () => {
@@ -1236,7 +825,7 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
 
   let ver = 0
 
-  function renderSaved() {
+  function bump() {
     ver++
     subs.forEach((f) => f())
   }
@@ -1513,12 +1102,11 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
   }
 
   function closePromo() {
-    $('plPromo').classList.remove('on')
     st.promo = null
+    bump()
   }
 
   function showPromo(from, to) {
-    const el = $('plPromo')
     const c = (act() || st.game).turn()
 
     const f = FILES.indexOf(to[0]),
@@ -1530,27 +1118,33 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
       bb = B.getBoundingClientRect(),
       sq = bb.width / 8
 
-    el.innerHTML = ['q', 'n', 'r', 'b']
-      .map(
-        (p, k) =>
-          `<button data-p="${p}" style="left:${bb.left - wb.left + col * sq}px;top:${bb.top - wb.top + (row + dir * k) * sq}px;width:${sq}px;height:${sq}px"><img src="${PIECES[c === 'w' ? p.toUpperCase() : p]}" alt=""></button>`,
-      )
-      .join('')
-
-    el.classList.add('on')
-    st.promo = { from, to }
-
-    el.onclick = (e) => {
-      const b = e.target.closest('button')
-      closePromo()
-      if (!b) {
-        st.sel = null
-        render()
-        return
-      }
-      tryMove(from, to, b.dataset.p)
+    st.promo = {
+      from,
+      to,
+      btns: ['q', 'n', 'r', 'b'].map((p, k) => ({
+        p,
+        src: PIECES[c === 'w' ? p.toUpperCase() : p],
+        left: bb.left - wb.left + col * sq,
+        top: bb.top - wb.top + (row + dir * k) * sq,
+        size: sq,
+      })),
     }
+
+    bump()
   }
+
+  $('plPromo').addEventListener('click', (e) => {
+    const P = st.promo
+    if (!P) return
+    const b = e.target.closest('button')
+    closePromo()
+    if (!b) {
+      st.sel = null
+      render()
+      return
+    }
+    tryMove(P.from, P.to, b.dataset.p)
+  })
 
   // One search at a time on the play engine: a new search starts only after the previous bestmove (e.g. from "stop") has arrived, so a stale bestmove can't be taken for the new one.
 
@@ -1583,7 +1177,7 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
 
   function ruleMove() {
     st.thinking = true
-    renderStatus()
+    bump()
 
     const gen = ++st.gen,
       w = getRW(),
@@ -1636,7 +1230,7 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
       return
     }
     st.thinking = true
-    renderStatus()
+    bump()
     const gen = ++st.gen
     const eng = getPlay()
     await eng.ready
@@ -1734,7 +1328,7 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
       finish(c === st.user ? 'Time out, engine wins' : 'Time out, you win')
       return
     }
-    renderClocks()
+    bump()
   }, 100)
 
   function newGame() {
@@ -1788,10 +1382,7 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
     maybeEngine()
   }
 
-  function importGame() {
-    const raw = $('plImp').value,
-      err = $('plImpErr')
-
+  function importGame(raw) {
     const hd = {}
 
     raw.replace(/\[(\w+)\s+"([^"]*)"\]/g, (_, k, v) => {
@@ -1858,11 +1449,8 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
         if (!g.history().length) throw new Error('No moves found')
       }
     } catch (e) {
-      err.textContent = e.message
-      return
+      return e.message
     }
-    err.textContent = ''
-    $('plImp').value = ''
     closePromo()
     st.gen++
     st.analGen = (st.analGen || 0) + 1
@@ -1974,48 +1562,6 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
     return { a, i, m, fb, key: fb + '|' + m.san }
   }
 
-  function renderExplain() {
-    const w = $('plExW'),
-      body = $('plExBody'),
-      c = exCtx()
-
-    if (!w || !body) return
-    if (!c) {
-      w.innerHTML = ''
-      body.innerHTML = ''
-      return
-    }
-    const r = EXC[c.key]
-    if (exForm && !gKey()) {
-      w.innerHTML = ''
-      body.innerHTML = `<div class="ex-k"><input class="pl-in" id="exKey" type="password" placeholder="Gemini API key" spellcheck="false"><button class="pl-btn" id="exSave">Save</button></div><a class="ex-l" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key from Google AI Studio</a>`
-      return
-    }
-    if (!r) {
-      w.innerHTML = `<button class="pl-btn ex-b" id="exGo">Explain</button>`
-      body.innerHTML = ''
-      return
-    }
-    const open = exOpen === c.key
-    if (r.loading) {
-      w.innerHTML = `<button class="pl-btn ex-b" disabled>Thinking…</button>`
-      body.innerHTML = ''
-      return
-    }
-    if (r.err) {
-      w.innerHTML = `<button class="pl-btn ex-b" id="exGo">Try again</button>${/key/i.test(r.err) ? `<button class="pl-btn ex-b" id="exForget">Change key</button>` : ''}`
-      body.innerHTML = open ? `<div class="ex-t error">${esc(r.err)}</div>` : ''
-      return
-    }
-    w.innerHTML = `<button class="pl-btn ex-b" id="exGo">${open ? 'Explain again' : 'Explain'}</button>`
-
-    body.innerHTML = !open
-      ? ''
-      : `<div class="ex-t">${esc(r.text)
-          .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-          .replace(/\n+/g, '<br>')}</div>`
-  }
-
   // Explain facts: the code finds the reasons (material, loose pieces, forks, pins, mate, activity), the model only phrases them.
 
   XD.q = [...XD.b, ...XD.r]
@@ -2025,7 +1571,7 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
     if (!c) return
     if (!gKey()) {
       exForm = true
-      renderExplain()
+      bump()
       return
     }
 
@@ -2038,7 +1584,7 @@ ${E ? `<div class="pl-card" id="plMatch"></div><div class="pl-card" id="plRx"></
       fa = fenAt(i).fen()
 
     EXC[key] = { loading: true }
-    renderExplain()
+    bump()
     try {
       const eng = getAnal()
       await eng.ready
@@ -2166,77 +1712,13 @@ ${F.join('\n')}`
     } catch (e) {
       EXC[key] = { err: e.message || 'Failed' }
     }
-    renderExplain()
+    bump()
   }
-
-  $('plAnal').addEventListener('mouseover', (e) => {
-    const cd = e.target.closest('.cand')
-    if (cd && st.hov !== cd.dataset.u) {
-      st.hov = cd.dataset.u
-      st.anim = null
-      render()
-    }
-  })
-
-  $('plAnal').addEventListener('mouseout', (e) => {
-    if (!st.hov) return
-
-    const to =
-      e.relatedTarget &&
-      e.relatedTarget.closest &&
-      e.relatedTarget.closest('.cand')
-
-    if (to) return
-    st.hov = null
-    st.anim = null
-    render()
-  })
 
   addEventListener('pointerdown', (e) => {
     if (exOpen && !e.target.closest('#plExBody,#plExW')) {
       exOpen = null
-      renderExplain()
-    }
-  })
-
-  $('plAnal').addEventListener('click', (e) => {
-    const cd = e.target.closest('.cand')
-    if (cd) {
-      st.hov = null
-      playCand(cd.dataset.u)
-      return
-    }
-    const id = e.target.id
-    if (id === 'exGo') {
-      const c = exCtx()
-      if (!c) return
-      const r = EXC[c.key]
-      if (r && r.text && exOpen !== c.key) {
-        exOpen = c.key
-        renderExplain()
-        return
-      }
-      delete EXC[c.key]
-      exOpen = c.key
-      explain()
-    } else if (id === 'exSave') {
-      const v = $('exKey').value.trim()
-      if (!v) return
-      try {
-        localStorage.setItem('cc_gemini_key', v)
-      } catch (er) {}
-      exForm = false
-      const c = exCtx()
-      if (c) exOpen = c.key
-      explain()
-    } else if (id === 'exForget') {
-      try {
-        localStorage.removeItem('cc_gemini_key')
-      } catch (er) {}
-      const c = exCtx()
-      if (c) delete EXC[c.key]
-      exForm = true
-      renderExplain()
+      bump()
     }
   })
 
@@ -2278,7 +1760,7 @@ ${F.join('\n')}`
     for (let i = 0; i <= n; i++) {
       if (ag !== st.analGen) return
       st.analyzing = `Analyzing ${i}/${n}`
-      renderStatus()
+      bump()
       const r = await evalPos(eng, fens[i], 18, L)
       a[i] = r.e
 
@@ -2311,7 +1793,7 @@ ${F.join('\n')}`
       if (r) {
         r.anal = packAnal(a)
         saveGames(L)
-        renderSaved()
+        bump()
       }
     }
     render()
@@ -2431,20 +1913,20 @@ ${F.join('\n')}`
 
     const t = document.elementFromPoint(e.clientX, e.clientY),
       q = t && t.closest && t.closest('#plB .sq'),
-      o = B.querySelector('.pl-arrow.pv')
+      pv = q && q.dataset.sq !== st.arDown ? st.arDown + q.dataset.sq : null
 
-    if (o) o.remove()
-    if (q && q.dataset.sq !== st.arDown)
-      B.insertAdjacentHTML(
-        'beforeend',
-        arrows([st.arDown + q.dataset.sq], true),
-      )
+    if (pv !== (st.arPv || null)) {
+      st.arPv = pv
+      bump()
+    }
   })
 
   addEventListener('mouseup', (e) => {
     if (e.button !== 2 || !st.arDown) return
-    const pvEl = B.querySelector('.pl-arrow.pv')
-    if (pvEl) pvEl.remove()
+    if (st.arPv) {
+      st.arPv = null
+      bump()
+    }
 
     const t = document.elementFromPoint(e.clientX, e.clientY),
       q = t && t.closest && t.closest('#plB .sq'),
@@ -2561,105 +2043,6 @@ ${F.join('\n')}`
     }
   })
 
-  $('plMoves').addEventListener('click', (e) => {
-    const vm = e.target.closest('[data-v]')
-    if (vm) {
-      st.cv = +vm.dataset.v
-      st.ck = +vm.dataset.k
-      st.arrows = []
-      st.marks = {}
-      st.sel = null
-      closePromo()
-      render()
-      return
-    }
-    const c = e.target.closest('[data-ply]')
-    if (c) go(+c.dataset.ply)
-  })
-
-  root.querySelector('.pl-nav').addEventListener('click', (e) => {
-    const b = e.target.closest('button')
-    if (!b) return
-
-    const L = hist().length
-
-    const nav = {
-      first: () => go(0),
-      prev: () => step(-1),
-      next: () => step(1),
-      last: () => go(L),
-    }
-
-    nav[b.dataset.n]()
-  })
-
-  {
-    const G = $('plGraph'),
-      T = $('plTip')
-
-    const evs = (e) =>
-      !e
-        ? ''
-        : e.mate !== undefined
-          ? e.mate === 0
-            ? '#'
-            : (e.cp > 0 ? '+' : '-') + 'M' + Math.abs(e.mate)
-          : (e.cp >= 0 ? '+' : '-') + (Math.abs(e.cp) / 100).toFixed(1)
-
-    G.addEventListener('mousemove', (ev) => {
-      const a = st.anal
-      if (!a || !a.done) return
-
-      const h = hist(),
-        n = h.length
-
-      if (!n) return
-
-      const r = G.getBoundingClientRect(),
-        i = Math.max(
-          0,
-          Math.min(n, Math.round(((ev.clientX - r.left) / r.width) * n)),
-        ),
-        x = (i / n) * 300
-
-      const L = root.querySelector('#gHov')
-      if (L) {
-        L.setAttribute('x1', x)
-        L.setAttribute('x2', x)
-        L.style.display = ''
-      }
-
-      const c = a.cls[i],
-        mv = i
-          ? `${plyNo(i)}${h[i - 1].color === 'w' ? '.' : '...'} ${h[i - 1].san}`
-          : 'Start'
-
-      T.innerHTML = `${i && c ? badge(c) : ''}<b>${mv}</b><span class="tpe">${evs(a[i])}</span>`
-      T.classList.add('on')
-      T.style.left = '0px'
-
-      const pr = T.parentElement.getBoundingClientRect(),
-        px = r.left - pr.left + (i / n) * r.width,
-        tw = Math.ceil(T.getBoundingClientRect().width)
-
-      T.style.left =
-        Math.floor(Math.max(0, Math.min(pr.width - tw - 2, px - tw / 2))) + 'px'
-
-      T.style.top = r.top - pr.top - T.offsetHeight - 6 + 'px'
-    })
-
-    G.addEventListener('mouseleave', () => {
-      T.classList.remove('on')
-      const L = root.querySelector('#gHov')
-      if (L) L.style.display = 'none'
-    })
-  }
-
-  $('plGraph').addEventListener('click', (e) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    go(Math.round(((e.clientX - r.left) / r.width) * hist().length))
-  })
-
   addEventListener('keydown', (e) => {
     if (
       !root.closest('.tabpane').classList.contains('on') ||
@@ -2681,73 +2064,6 @@ ${F.join('\n')}`
     }
   })
 
-  const seg = (id, cb) =>
-    $(id)
-      .querySelectorAll('button')
-      .forEach((b) =>
-        b.addEventListener('click', () => {
-          $(id)
-            .querySelectorAll('button')
-            .forEach((x) => x.classList.toggle('on', x === b))
-
-          cb(b.dataset.v)
-        }),
-      )
-
-  seg('plColor', (v) => {
-    st.colorPick = v
-  })
-
-  if (!E)
-    seg('plTc', (v) => {
-      st.tc = v
-    })
-
-  $('plStr').addEventListener('input', (e) => {
-    st.elo = +e.target.value
-    if (E)
-      try {
-        localStorage.setItem('cc_eng_elo', st.elo)
-      } catch (x) {}
-    $('plElo').textContent = sfN(st.elo)
-    updAv()
-  })
-
-  $('plNew').addEventListener('click', E ? startMatch : newGame)
-  if (!E) {
-    $('plImp').addEventListener('input', () => {
-      $('plImpErr').textContent = ''
-    })
-
-    $('plImpGo').addEventListener('click', importGame)
-  }
-
-  $('plCopy').addEventListener('click', async () => {
-    const t = buildPgn(),
-      b = $('plCopy')
-
-    let ok = false
-    try {
-      await navigator.clipboard.writeText(t)
-      ok = true
-    } catch (e) {
-      const ta = document.createElement('textarea')
-      ta.value = t
-      document.body.appendChild(ta)
-      ta.select()
-      try {
-        ok = document.execCommand('copy')
-      } catch (e2) {}
-      ta.remove()
-    }
-    b.textContent = ok ? 'Copied ✓' : 'Copy failed'
-
-    setTimeout(() => {
-      b.textContent = 'Copy PGN'
-    }, 1500)
-  })
-
-  renderSaved()
   setLastWin()
 
   const again = () => {
@@ -2756,7 +2072,7 @@ ${F.join('\n')}`
     closePromo()
     st.pre = null
     resetVars()
-    renderSaved()
+    bump()
     setLastWin()
     st.mode = 'play'
     st.startFen = STD
@@ -2772,116 +2088,6 @@ ${F.join('\n')}`
     st.sel = null
     render()
   }
-
-  $('plAgainTop').addEventListener('click', again)
-
-  $('plFlip').addEventListener('click', () => {
-    st.flip = !st.flip
-    render()
-  })
-
-  const pop = $('plPop')
-
-  $('plGear').addEventListener('click', (e) => {
-    e.stopPropagation()
-    pop.classList.toggle('on')
-  })
-
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (!e.target.closest('#plPop,#plGear')) pop.classList.remove('on')
-    },
-    true,
-  )
-
-  $('plSound').checked = SET.sound
-  $('plLegal').checked = SET.legal
-
-  $('plSound').addEventListener('change', (e) => {
-    SET.sound = e.target.checked
-    saveSet()
-  })
-
-  $('plLegal').addEventListener('change', (e) => {
-    SET.legal = e.target.checked
-    saveSet()
-    render()
-  })
-
-  $('plIcons').value = SET.icons
-
-  $('plIcons').addEventListener('change', (e) => {
-    SET.icons = e.target.value
-    saveSet()
-    updAv()
-    renderSaved()
-    render()
-  })
-
-  $('plLines').addEventListener('change', (e) => {
-    SET.lines = +e.target.value
-    saveSet()
-    render()
-  })
-
-  updLinesOpts()
-  $('plBadges').checked = SET.badges
-
-  $('plBadges').addEventListener('change', (e) => {
-    SET.badges = e.target.checked
-    saveSet()
-    render()
-  })
-
-  $('plWood').checked = SET.wood
-  $('plB').classList.toggle('wood', SET.wood)
-
-  $('plWood').addEventListener('change', (e) => {
-    SET.wood = e.target.checked
-    saveSet()
-    $('plB').classList.toggle('wood', SET.wood)
-  })
-
-  $('plEvalOn').checked = SET.evalbar
-
-  $('plEvalOn').addEventListener('change', (e) => {
-    SET.evalbar = e.target.checked
-    saveSet()
-    render()
-  })
-
-  const rsB = $('plResign')
-  const modal = $('plModal')
-
-  rsB.addEventListener('click', (e) => {
-    e.stopPropagation()
-    if (!st.over) modal.classList.toggle('on')
-  })
-
-  $('plMNo').addEventListener('click', () => modal.classList.remove('on'))
-
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (!e.target.closest('.pl-rsw')) modal.classList.remove('on')
-    },
-    true,
-  )
-
-  $('plMYes').addEventListener('click', () => {
-    modal.classList.remove('on')
-    if (!st.over) finish('You resigned, engine wins')
-  })
-
-  $('plAnalyze').addEventListener('click', analyze)
-
-  document.addEventListener('click', (e) => {
-    if (e.target.id === 'plStopM') {
-      stopMatch()
-      render()
-    }
-  })
 
   function startMatch() {
     stopMatch()
@@ -3016,7 +2222,7 @@ ${F.join('\n')}`
       let rid = 0
 
       const tick = () => {
-        renderEng()
+        bump()
         if (st.watch === k && st.match === M) showWatch()
       }
 
@@ -3170,7 +2376,7 @@ ${F.join('\n')}`
         M.games.push(id)
         M.last = id
         putB(M)
-        renderSaved()
+        bump()
         render()
       }
       if (--alive === 0) {
@@ -3199,222 +2405,12 @@ ${F.join('\n')}`
       M.last = st.gid
     }
     putB(M)
-    renderSaved()
+    bump()
     if (M.played < M.n)
       setTimeout(() => {
         if (M.on && st.match === M) newGame()
       }, 1500)
     else M.on = false
-  }
-
-  const matchHtml = () => {
-    const M = st.match,
-      s = M.played ? (M.w + M.d / 2) / M.played : 0,
-      perf = perfOf(M)
-
-    return `<div class="pl-lbl">Match vs Stockfish ${M.elo}</div><div class="eng-res"><span>Games <b>${M.played}/${M.n}</b></span><span>W <b>${M.w}</b></span><span>D <b>${M.d}</b></span><span>L <b>${M.l}</b></span><span>Score <b>${M.played ? Math.round(s * 1000) / 10 + '%' : '—'}</b></span><span>Elo ≈ <b>${perf}</b></span><span>Time <b>${M.played ? fmtDur((M.on ? Date.now() : M.last || Date.now()) - M.id) : '—'}</b></span><span>Per game <b>${M.played ? fmtDur(((M.thk || 0) / M.played) * 1000) : '—'}</b></span>${M.par && M.on ? `<button class="pl-btn" id="plStopM">Stop</button>` : ''}</div>${
-      M.par && M.live
-        ? Object.keys(M.live)
-            .sort((a, b) => M.live[a].idx - M.live[b].idx)
-            .map((k) => {
-              const L = M.live[k]
-              return `<div class="eng-lg"><a href="#" data-wslot="${k}"${+k === st.watch ? ' class="on"' : ''}>Game ${L.idx + 1}</a><span>move ${Math.ceil(L.sans.length / 2) || 1} · Rules engine ${L.user === 'w' ? 'White' : 'Black'}</span></div>`
-            })
-            .join('')
-        : ''
-    }`
-  }
-
-  const rxHtml = () => {
-    const x = st.rx
-    if (!x)
-      return `<div class="pl-lbl">Rules engine move</div><div class="eng-mut">—</div>`
-    return `<div class="pl-lbl">Rules engine move <b>${esc(x.san)}</b><span>${x.mate ? (x.score > 0 ? 'Mate found' : 'Getting mated') : f2(x.score)} · ${x.nodes} nodes${x.excluded ? ` · ${x.excluded} excluded` : ''}</span></div><table class="eng-rx">${x.parts.map((p) => `<tr><td>${esc(p.name)}</td><td>${f2(p.v)}</td></tr>`).join('') || `<tr><td class="eng-mut">No active rules</td><td></td></tr>`}</table>`
-  }
-
-  function renderEng() {
-    const panels = ['plMatch', 'plMatchS']
-
-    panels.forEach((id) => {
-      const el = $(id)
-      el.style.display = st.match ? '' : 'none'
-      if (st.match) el.innerHTML = matchHtml()
-    })
-
-    const rx = $('plRx')
-    rx.style.display = st.mode === 'play' && st.phase === 'game' ? '' : 'none'
-    rx.innerHTML = rxHtml()
-  }
-
-  function renderRules() {
-    let n = 0
-    {
-      const R0 = RuleEngine.rules,
-        V = R0.filter((r) => !r.fixed && !r.star)
-
-      $('plRCnt').innerHTML =
-        `<span class="rc"><b>${R0.length - V.length + V.filter((r) => r.always || r.on).length}/${R0.length}</b>total</span><span class="rc"><b>${R0.length - V.length}</b>★ fixed</span><span class="rc on"><b>${V.filter((r) => r.always || r.on).length}</b>variable on</span>`
-    }
-
-    const P = RuleEngine.ph,
-      G = [
-        ['all', 'General'],
-        [
-          'end',
-          `Endgame: pieces on board at most <input class="pl-in eng-w" type="number" min="2" max="32" data-ph="end" value="${P.end}">`,
-        ],
-      ]
-
-    const row = (r, i) =>
-      `<tr${r.fixed || r.star ? ' class="fx"' : ''}><td>${r.fixed || r.star ? '★' : ++n}</td><td>${esc(r.name)}${
-        r.vals
-          ? (() => {
-              const cur = [...'pnbrq'].map((k) => r.vals[k]).join(','),
-                P = [
-                  ['Zeros', '0,0,0,0,0'],
-                  ['Equal', '1,1,1,1,1'],
-                  ['Rising', '1,2,3,4,5'],
-                  ['Standard', '1,3,3,5,9'],
-                ]
-
-              return `<select class="pl-in eng-pre" data-pres="${i}">${P.some(([, v]) => v === cur) ? '' : `<option selected disabled>Custom</option>`}${P.map(([t, v]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`).join('')}</select>`
-            })()
-          : ''
-      }${r.vals ? `<div class="eng-vals">${[...'pnbrq'].map((k) => `<label>${k.toUpperCase()}<input class="pl-in" type="number" step="0.05" data-i="${i}" data-v="${k}" value="${r.vals[k]}"></label>`).join('')}</div>` : ''}</td><td>${r.tier}</td><td>${r.depth != null ? `<label class="eng-dl">Depth <input class="pl-in eng-w" type="number" min="1" max="12" step="1" data-d="${i}" value="${r.depth}">${r.note ? `<span class="eng-warn" data-tip="${esc(r.note)}">⚠</span>` : ''}</label>` : r.fixed || r.kind ? (r.note ? `<span class="eng-warn" data-tip="${esc(r.note)}">⚠</span>` : r.info ? `<span class="eng-warn" data-tip="${esc(r.info)}">⚠</span>` : '—') : `<label class="eng-dl">Weight <input class="pl-in eng-w" type="number" step="1" data-w="${i}" value="${r.weight}"></label>`}</td><td><input type="checkbox" data-on="${i}" ${r.fixed || r.on ? 'checked' : ''} ${r.fixed || r.always ? 'disabled' : ''}></td></tr>`
-
-    const R = RuleEngine.rules
-
-    $('plRules').innerHTML = G.map(([k, t]) => {
-      if (k !== 'all') n = 0
-      const it = R.map((r, i) => [r, i]).filter(([r]) => r.phase === k)
-
-      const last = it.filter(([r]) => r.id === 'order'),
-        rest = it.filter(([r]) => r.id !== 'order')
-
-      return (
-        `<tr class="ph"><td colspan="5">${t}</td></tr>` +
-        (it.length
-          ? ''
-          : `<tr class="phe"><td colspan="5">No steps</td></tr>`) +
-        rest
-          .concat(last)
-          .map(([r, i]) => row(r, i))
-          .join('')
-      )
-    }).join('')
-  }
-
-  if (E) {
-    renderRules()
-
-    $('plRules').addEventListener('change', (e) => {
-      const t = e.target
-      if (t.dataset.pres == null) return
-
-      const r = RuleEngine.rules[+t.dataset.pres],
-        v = t.value.split(',').map(Number)
-
-      Array.from('pnbrq').forEach((k, j) => (r.vals[k] = v[j]))
-      RuleEngine.save()
-      renderRules()
-    })
-
-    {
-      let tip = null
-
-      const hide = () => {
-        if (tip) {
-          tip.remove()
-          tip = null
-        }
-      }
-
-      const tipIds = ['plRules', 'plMoves']
-
-      tipIds.forEach((id) => {
-        $(id).addEventListener('mouseover', (e) => {
-          const w = e.target.closest('[data-tip]')
-          if (!w) return
-          hide()
-          tip = document.createElement('div')
-          tip.className = 'eng-tip'
-          tip.textContent = w.dataset.tip
-          document.body.appendChild(tip)
-
-          const r = w.getBoundingClientRect(),
-            t = tip.getBoundingClientRect()
-
-          tip.style.left =
-            Math.max(
-              8,
-              Math.min(
-                innerWidth - t.width - 8,
-                r.left + r.width / 2 - t.width / 2,
-              ),
-            ) + 'px'
-
-          tip.style.top =
-            (r.bottom + 8 + t.height > innerHeight
-              ? r.top - t.height - 8
-              : r.bottom + 8) + 'px'
-        })
-
-        $(id).addEventListener('mouseout', (e) => {
-          if (e.target.closest('[data-tip]')) hide()
-        })
-      })
-    }
-    let rsAsk = false
-
-    const renderClr = () => {
-      $('plClr').innerHTML = rsAsk
-        ? `<span class="gq">Reset all?</span><button class="pl-btn gy" data-act="rsy">Reset</button><button class="pl-btn gn" data-act="rsn">Cancel</button>`
-        : `<button class="pl-btn" data-act="des">Deselect all</button><button class="pl-btn" data-act="rs">Reset</button>`
-    }
-
-    renderClr()
-
-    $('plClr').addEventListener('click', (e) => {
-      const a = e.target.closest('[data-act]')
-      if (!a) return
-      const x = a.dataset.act
-      if (x === 'des') {
-        RuleEngine.rules.forEach((r) => {
-          if (!r.fixed && !r.always) r.on = false
-        })
-
-        RuleEngine.save()
-        renderRules()
-      } else if (x === 'rs') rsAsk = true
-      else if (x === 'rsy') {
-        rsAsk = false
-        RuleEngine.reset()
-        renderRules()
-      } else rsAsk = false
-      renderClr()
-    })
-
-    $('plRules').addEventListener('change', (e) => {
-      const t = e.target,
-        R = RuleEngine.rules
-
-      if (t.dataset.w != null && isFinite(parseFloat(t.value)))
-        R[+t.dataset.w].weight = parseFloat(t.value)
-      else if (t.dataset.d != null) {
-        const n = Math.round(parseFloat(t.value))
-        if (n >= 1 && n <= 12) R[+t.dataset.d].depth = n
-        else t.value = R[+t.dataset.d].depth
-      } else if (t.dataset.v != null) {
-        if (isFinite(parseFloat(t.value)))
-          R[+t.dataset.i].vals[t.dataset.v] = parseFloat(t.value)
-      } else if (t.dataset.on != null) R[+t.dataset.on].on = t.checked
-      else if (t.dataset.ph != null) {
-        const n = Math.round(parseFloat(t.value))
-        if (n >= 1) RuleEngine.ph[t.dataset.ph] = n
-        else t.value = RuleEngine.ph[t.dataset.ph]
-      }
-      RuleEngine.save()
-    })
   }
 
   const BWK = 'cc_bw_' + rootId,
@@ -3480,7 +2476,7 @@ ${F.join('\n')}`
     const L = root.querySelector('.pl-left'),
       side = $('plSide'),
       MV = $('plMoves'),
-      mst = MV.scrollTop
+      mst = MV ? MV.scrollTop : 0
 
     L.style.width = ''
     side.style.height = ''
@@ -3520,7 +2516,7 @@ ${F.join('\n')}`
         side.style.height = L.getBoundingClientRect().height + 'px'
       }
     }
-    MV.scrollTop = mst
+    if (MV) MV.scrollTop = mst
   }
 
   addEventListener('resize', fit)
@@ -3542,8 +2538,7 @@ ${F.join('\n')}`
   // eslint-disable-next-line no-func-assign
   render = function () {
     origRender()
-    updLinesOpts()
-    if (E) renderEng()
+    bump()
     requestAnimationFrame(fit)
   }
 
@@ -3551,14 +2546,6 @@ ${F.join('\n')}`
   st.clock = { w: base * 1000, b: base * 1000 }
   render()
   if (E) {
-    root.addEventListener('click', (e) => {
-      const a = e.target.closest('[data-wslot]')
-      if (!a) return
-      e.preventDefault()
-      st.watch = +a.dataset.wslot
-      showWatch()
-    })
-
     const gp = new URLSearchParams(location.search).get('game')
     if (gp) openSaved(+gp)
   }
@@ -3575,7 +2562,151 @@ ${F.join('\n')}`
 
   return {
     E,
+    st,
+    SET,
+    saveSet,
+    bump,
     box: $,
+    render: () => render(),
+    buildPgn,
+    analyze: () => analyze(),
+    again,
+    start: () => (E ? startMatch() : newGame()),
+    nMoves: () => hist().length,
+    boardView,
+    caps,
+    takeAnim: () => {
+      const a = st.anim
+      st.anim = null
+      return a
+    },
+    hist,
+    sOff,
+    sNum,
+    fenAt,
+    plyNo,
+    newG,
+    whyText,
+    go,
+    fit: () => fit(),
+    importGame,
+    cands,
+    playCand: (u) => {
+      st.hov = null
+      playCand(u)
+    },
+    hover: (u) => {
+      if ((u || null) === (st.hov || null)) return
+      st.hov = u
+      st.anim = null
+      render()
+    },
+    nav: (n) =>
+      ({
+        first: () => go(0),
+        prev: () => step(-1),
+        next: () => step(1),
+        last: () => go(hist().length),
+      })[n](),
+    pickVar: (v, k) => {
+      st.cv = v
+      st.ck = k
+      st.arrows = []
+      st.marks = {}
+      st.sel = null
+      closePromo()
+      render()
+    },
+    exState: () => {
+      const c = exCtx()
+
+      return {
+        ctx: c,
+        r: c && EXC[c.key],
+        form: exForm && !gKey(),
+        open: c && exOpen === c.key,
+      }
+    },
+    exGo: () => {
+      const c = exCtx()
+      if (!c) return
+      const r = EXC[c.key]
+      if (r && r.text && exOpen !== c.key) {
+        exOpen = c.key
+        bump()
+        return
+      }
+      delete EXC[c.key]
+      exOpen = c.key
+      explain()
+    },
+    exSave: (v) => {
+      if (!v) return
+      try {
+        localStorage.setItem('cc_gemini_key', v)
+      } catch (er) {}
+      exForm = false
+      const c = exCtx()
+      if (c) exOpen = c.key
+      explain()
+    },
+    exForget: () => {
+      try {
+        localStorage.removeItem('cc_gemini_key')
+      } catch (er) {}
+      const c = exCtx()
+      if (c) delete EXC[c.key]
+      exForm = true
+      bump()
+    },
+    pick: (k, v) => {
+      st[k] = v
+      bump()
+    },
+    setOpt: (k, v, redraw) => {
+      SET[k] = v
+      saveSet()
+      if (redraw) render()
+      else bump()
+    },
+    flip: () => {
+      st.flip = !st.flip
+      render()
+    },
+    resign: () => {
+      if (!st.over) finish('You resigned, engine wins')
+    },
+    setElo: (e) => {
+      st.elo = e
+      if (E)
+        try {
+          localStorage.setItem('cc_eng_elo', e)
+        } catch (x) {}
+      bump()
+    },
+    linesOpts: () => {
+      const n = st.phase === 'game' && hist().length ? hist().length : 40
+      if (SET.lines < 2) SET.lines = 2
+
+      return [2, 3, 4, 5].map((k) => {
+        const sec = Math.round(((n + 1) * tppBase() * lineF(k)) / 1000)
+
+        const t =
+          sec < 60
+            ? sec + 's'
+            : `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s`
+
+        return [k, `${k} (~${t})`]
+      })
+    },
+    stopMatch: () => {
+      stopMatch()
+      render()
+    },
+    watch: (k) => {
+      st.watch = k
+      showWatch()
+    },
     ver: () => ver,
     subscribe: (f) => {
       subs.add(f)
@@ -3594,7 +2725,7 @@ ${F.join('\n')}`
     },
     delGame: (id) => {
       dropIds([id])
-      renderSaved()
+      bump()
     },
     delGroup: (id) => {
       const B = loadB(),
@@ -3605,12 +2736,12 @@ ${F.join('\n')}`
         dropIds(b.games || [])
         saveB(B.filter((x) => x.id !== id))
       }
-      renderSaved()
+      bump()
     },
     clearAll: () => {
       dropIds(loadGames().map((g) => g.id))
       saveB([])
-      renderSaved()
+      bump()
     },
     setMistake: (id, v) => {
       const L = loadGames(),
@@ -3620,7 +2751,7 @@ ${F.join('\n')}`
       if (v) g.mistake = v
       else delete g.mistake
       saveGames(L)
-      renderSaved()
+      bump()
     },
   }
 }

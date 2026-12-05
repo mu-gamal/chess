@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { MAXE, sfN, vsH, fmtDur, perfOf, addRt } from '../play/format.js'
-import { useVer, useShow, dayOf, resOf, movesTxt, DelBtn } from './saved.jsx'
+import { useVer, dayOf, resOf, movesTxt, DelBtn } from './saved.jsx'
 
 const LIM = 20
 
@@ -224,8 +224,6 @@ export default function SavedGames({ api }) {
     B = E ? api.loadB() : [],
     has = a.length > 0 || B.length > 0
 
-  useShow(api, 'plSaved', has)
-
   useLayoutEffect(() => {
     if (!list.current) return
 
@@ -261,7 +259,7 @@ export default function SavedGames({ api }) {
   }
 
   return (
-    <>
+    <div className="pl-card" id="plSaved">
       <div className="pl-lbl">
         <div>
           Saved games{' '}
@@ -359,6 +357,6 @@ export default function SavedGames({ api }) {
           </button>
         )}
       </div>
-    </>
+    </div>
   )
 }

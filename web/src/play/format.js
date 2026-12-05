@@ -90,3 +90,6 @@ export const perfOf = (M) => {
 }
 
 export const f2 = (v) => (v >= 0 ? '+' : '') + (v / 100).toFixed(2)
+
+export const matchTime = (M) =>
+  fmtDur((M.on ? Date.now() : M.last || Date.now()) - M.id)

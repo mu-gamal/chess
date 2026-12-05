@@ -1,6 +1,6 @@
 .DS_Store
 tablebases/
-engine/
+/engine/
 build/*
 !build/run5.sh
 !build/count5_results.txt

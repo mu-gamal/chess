@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { maxStat } from '../play/analysis.js'
 import { MAXE } from '../play/format.js'
-import { useVer, useShow, dayOf, resOf, movesTxt, DelBtn } from './saved.jsx'
+import { useVer, dayOf, resOf, movesTxt, DelBtn } from './saved.jsx'
 
 const RES = { w: 'Win', l: 'Loss', d: 'Draw', u: 'Unfinished' }
 
@@ -14,7 +14,6 @@ export default function MaxGames({ api }) {
 
   const a = api.loadGames().filter((g) => !g.kind && g.elo >= MAXE)
 
-  useShow(api, 'plMax', a.length > 0)
   if (!a.length) return null
 
   const cnt = {}
@@ -26,7 +25,7 @@ export default function MaxGames({ api }) {
   const busy = api.analyzingId()
 
   return (
-    <>
+    <div className="pl-card" id="plMax">
       <div className="pl-lbl">
         <div>
           Max games{' '}
@@ -124,6 +123,6 @@ export default function MaxGames({ api }) {
             <option key={m} value={m} label={n + '×'}></option>
           ))}
       </datalist>
-    </>
+    </div>
   )
 }

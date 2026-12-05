@@ -1,12 +1,6 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 
 export const useVer = (api) => useSyncExternalStore(api.subscribe, api.ver)
-
-// The card shell belongs to play.js, so its visibility is set from here.
-export const useShow = (api, id, on) =>
-  useLayoutEffect(() => {
-    api.box(id).style.display = on ? '' : 'none'
-  }, [api, id, on])
 
 export const dayOf = (t) => {
   const d = new Date(t)
