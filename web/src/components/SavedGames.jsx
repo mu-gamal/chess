@@ -80,9 +80,11 @@ function Group({ b, byId, api, ask, setAsk, bAsk, setBAsk, open, setOpen }) {
 
   const rt = {}
 
-  gs.forEach((g) => {
-    if (g.rt) addRt(rt, g.rt)
-  })
+  // The rules and the games are drawn only while the group is open.
+  if (open)
+    gs.forEach((g) => {
+      if (g.rt) addRt(rt, g.rt)
+    })
 
   const tt = rt.total || 0
 
@@ -181,19 +183,20 @@ function Group({ b, byId, api, ask, setAsk, bAsk, setBAsk, open, setOpen }) {
               </div>
             ))}
           </div>
-          {gs
-            .map((g, i) => [g, i])
-            .sort((x, y) => (x[0].n || x[1] + 1) - (y[0].n || y[1] + 1))
-            .map(([g, i]) => (
-              <Row
-                key={g.id}
-                g={g}
-                n={g.n || i + 1}
-                api={api}
-                ask={ask}
-                setAsk={setAsk}
-              />
-            ))}
+          {open &&
+            gs
+              .map((g, i) => [g, i])
+              .sort((x, y) => (x[0].n || x[1] + 1) - (y[0].n || y[1] + 1))
+              .map(([g, i]) => (
+                <Row
+                  key={g.id}
+                  g={g}
+                  n={g.n || i + 1}
+                  api={api}
+                  ask={ask}
+                  setAsk={setAsk}
+                />
+              ))}
         </div>
       </details>
       <span className="eng-bx">

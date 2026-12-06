@@ -21,6 +21,18 @@ export default function makeMatch(C) {
     st,
   } = C
 
+  // Moves arrive many times a second; the page redraws at most once a second.
+  let bumpT = 0
+
+  const slowBump = () => {
+    if (bumpT) return
+
+    bumpT = setTimeout(() => {
+      bumpT = 0
+      bump()
+    }, 1000)
+  }
+
   function startMatch() {
     stopMatch()
     st.watch = null
@@ -154,7 +166,7 @@ export default function makeMatch(C) {
       let rid = 0
 
       const tick = () => {
-        bump()
+        slowBump()
         if (st.watch === k && st.match === M) showWatch()
       }
 

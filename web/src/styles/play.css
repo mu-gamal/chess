@@ -1723,6 +1723,9 @@ header > .themebtn,
   align-items: center;
   gap: 6px;
 }
+.pl-lbl:has(.eng-clr) {
+  align-items: center;
+}
 .eng-clr .gq {
   color: var(--muted);
   font-size: 12px;
@@ -1944,11 +1947,6 @@ header > .themebtn,
   color: var(--muted, #999);
   font-size: 12px;
   opacity: 0.7;
-}
-.eng-res #plStopM {
-  margin-left: auto;
-  padding: 2px 12px;
-  font-size: 12px;
 }
 .eng-lg {
   display: flex;

@@ -20,7 +20,16 @@ export function MatchCard({ api, id }) {
 
   return (
     <div className="pl-card" id={id}>
-      <div className="pl-lbl">Match vs Stockfish {M.elo}</div>
+      <div className="pl-lbl">
+        <div>Match vs Stockfish {M.elo}</div>
+        {M.par && M.on && (
+          <div className="eng-clr">
+            <button className="pl-btn gn" onClick={api.stopMatch}>
+              Stop
+            </button>
+          </div>
+        )}
+      </div>
       <div className="eng-res">
         <S k="Games" v={`${M.played}/${M.n}`} />
         <S k="W" v={M.w} />
@@ -33,11 +42,6 @@ export function MatchCard({ api, id }) {
           k="Per game"
           v={M.played ? fmtDur(((M.thk || 0) / M.played) * 1000) : '—'}
         />
-        {M.par && M.on && (
-          <button className="pl-btn" onClick={api.stopMatch}>
-            Stop
-          </button>
-        )}
       </div>
       {live
         .sort((a, b) => M.live[a].idx - M.live[b].idx)
