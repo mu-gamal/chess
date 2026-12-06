@@ -98,8 +98,7 @@ export default function makeInput(C) {
     if (
       e.button !== 2 ||
       performance.now() - st.rcAt < 60 ||
-      st.phase !== 'game' ||
-      (st.over && !(st.anal && st.anal.done))
+      st.phase !== 'game'
     )
       return
     const q = e.target.closest('.sq')
