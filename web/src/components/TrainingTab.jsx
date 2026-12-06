@@ -71,10 +71,11 @@ function Daily() {
       </div>
       <div className="daily">
         <b>Daily</b>
-        <span>3 rapid games (10+5 or 15+10)</span>
-        <span>Analyze at least 1 of them</span>
-        <span>10 puzzles minimum</span>
+        <span>10+ puzzles</span>
         <span>2 items from Training</span>
+        <span>3+ rapid games (10+5 or 15+10)</span>
+        <span>10 games vs the Max engine</span>
+        <span>Analyze all lost games</span>
       </div>
     </>
   )
