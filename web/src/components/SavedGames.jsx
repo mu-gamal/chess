@@ -78,7 +78,8 @@ function Group({ b, byId, api, ask, setAsk, bAsk, setBAsk, open, setOpen }) {
     end = b.last || Math.max(0, ...gs.map((g) => g.date)),
     th = gs.filter((g) => g.think != null)
 
-  const rt = {}
+  const [f, setF] = useState('all'),
+    rt = {}
 
   // The rules and the games are drawn only while the group is open.
   if (open)
@@ -116,7 +117,7 @@ function Group({ b, byId, api, ask, setAsk, bAsk, setBAsk, open, setOpen }) {
   return (
     <div className="eng-bw">
       <details
-        className={'eng-b' + (bAsk === b.id ? ' ask' : '')}
+        className="eng-b"
         data-bid={b.id}
         open={open}
         onToggle={(e) => setOpen(b.id, e.currentTarget.open)}
@@ -183,9 +184,29 @@ function Group({ b, byId, api, ask, setAsk, bAsk, setBAsk, open, setOpen }) {
               </div>
             ))}
           </div>
+          {open && (
+            <div className="eng-flt">
+              {[
+                ['all', 'All'],
+                ['d', 'Draws'],
+                ['l', 'Losses'],
+              ].map(([k, t]) => (
+                <button
+                  key={k}
+                  className={'pl-btn' + (f === k ? ' on' : '')}
+                  onClick={() => setF(k)}
+                >
+                  {k === 'all'
+                    ? t
+                    : `${t} (${gs.filter((g) => resOf(g) === k).length})`}
+                </button>
+              ))}
+            </div>
+          )}
           {open &&
             gs
               .map((g, i) => [g, i])
+              .filter(([g]) => f === 'all' || resOf(g) === f)
               .sort((x, y) => (x[0].n || x[1] + 1) - (y[0].n || y[1] + 1))
               .map(([g, i]) => (
                 <Row

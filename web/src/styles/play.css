@@ -1883,24 +1883,36 @@ header > .themebtn,
 }
 
 .eng-bw {
-  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
 }
-.eng-b summary {
-  padding-right: 36px;
-}
-.eng-b.ask summary {
-  padding-right: 230px;
+.eng-bw > .eng-b {
+  flex: 1;
+  min-width: 0;
 }
 .eng-bx {
-  position: absolute;
-  top: 1px;
+  margin-top: 1px;
   height: var(--sh, 30px);
-  right: 10px;
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
   color: var(--muted);
+}
+.eng-flt {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.eng-flt .pl-btn {
+  padding: 2px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.eng-flt .pl-btn.on {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .eng-bx .x {
   background: none;
