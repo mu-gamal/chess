@@ -127,11 +127,7 @@ function onChange(e) {
     if (isFinite(parseFloat(t.value)))
       R[+t.dataset.i].vals[t.dataset.v] = parseFloat(t.value)
   } else if (t.dataset.on != null) R[+t.dataset.on].on = t.checked
-  else if (t.dataset.ph != null) {
-    const n = Math.round(parseFloat(t.value))
-    if (n >= 1) RuleEngine.ph[t.dataset.ph] = n
-    else t.value = RuleEngine.ph[t.dataset.ph]
-  } else return
+  else return
   RuleEngine.save()
 }
 
@@ -166,20 +162,7 @@ export default function StepsCard() {
 
   const groups = [
     ['all', 'General'],
-    [
-      'end',
-      <>
-        Endgame: pieces on board at most{' '}
-        <input
-          className="pl-in eng-w"
-          type="number"
-          min="2"
-          max="32"
-          data-ph="end"
-          defaultValue={RuleEngine.ph.end}
-        />
-      </>,
-    ],
+    ['end', 'Endgame'],
   ]
 
   return (

@@ -74,6 +74,18 @@ const analysis = (g, ctx) => {
 // fn(g,ctx) returns (ctx.me = the rules engine color) a value from White's point of view; score = value * weight (centipawns).
 const RULES = [
   {
+    id: 'mate',
+    name: 'Avoid mate',
+    note: 'A mating net with a quiet move (not a check) is not seen',
+    tier: 'Filter',
+    star: true,
+    kind: 'exclude',
+    depth: 10,
+    on: true,
+    always: true,
+    test: (g, depth) => mateBy(g, depth, new Map()),
+  },
+  {
     id: 'material',
     name: 'Material: value of each piece type',
     tier: 'Eval',
@@ -217,7 +229,7 @@ const evaluate = (g, ctx) => {
   let s = 0
   const parts = []
   for (const r of RULES) {
-    if (r.fixed || !act(r, ctx)) continue
+    if (r.fixed || r.kind || !act(r, ctx)) continue
     const t0 = PROF ? performance.now() : 0
     const v = r.fn(g, ctx) * r.weight
     if (PROF) PROF[r.id] = (PROF[r.id] || 0) + performance.now() - t0
@@ -233,6 +245,41 @@ const pri = (m) =>
 const ord = (ms) => ms.sort((a, b) => pri(b) - pri(a))
 const mv = (m) => ({ from: m.from, to: m.to, promotion: m.promotion })
 const chk = (g) => (g.inCheck ? g.inCheck() : g.isCheck())
+
+// Forced mate by checks for the side to move: every move it makes is a check and every reply loses to more checks, ending in mate within rem half-moves.
+function mateBy(g, rem, T) {
+  if (rem < 1) return false
+
+  const key = g.key() + ':' + rem
+  if (T.has(key)) return T.get(key)
+
+  let found = false
+
+  for (const m of g.moves({ verbose: true })) {
+    g.make(m)
+    if (chk(g)) {
+      const rs = g.moves({ verbose: true })
+
+      if (!rs.length) found = true
+      else if (rem >= 3) {
+        found = true
+        for (const r of rs) {
+          g.make(r)
+          const x = mateBy(g, rem - 2, T)
+          g.unmake()
+          if (!x) {
+            found = false
+            break
+          }
+        }
+      }
+    }
+    g.unmake()
+    if (found) break
+  }
+  T.set(key, found)
+  return found
+}
 
 function best(g0, depth) {
   // The search runs on the fast board (same rules and move order as chess.js); SAN comes from the real game.
@@ -303,7 +350,31 @@ function best(g0, depth) {
     return bv
   }
 
-  const root = ord(g.moves({ verbose: true }))
+  let root = ord(g.moves({ verbose: true })),
+    excluded = 0
+
+  const X = RULES.filter((r) => r.kind === 'exclude' && act(r, ctx))
+
+  if (X.length) {
+    const loss = root.map((m) => {
+      g.move(mv(m))
+
+      let v = 0
+      for (const r of X) {
+        const t0 = performance.now()
+        v = Math.max(v, r.test(g, r.depth) ? 1 : 0)
+        PROF[r.id] = (PROF[r.id] || 0) + performance.now() - t0
+      }
+      g.undo()
+      return v
+    })
+
+    const mn = Math.min(...loss),
+      keep = root.filter((m, i) => loss[i] === mn)
+
+    excluded = root.length - keep.length
+    root = keep
+  }
 
   let bm = null,
     a = -Infinity
@@ -333,6 +404,7 @@ function best(g0, depth) {
       mate: Math.abs(a) > MATE / 2,
       parts: ev.parts.map((p) => ({ name: p.name, id: p.id, v: p.v * side })),
       nodes,
+      excluded,
     },
     'eval',
   )
