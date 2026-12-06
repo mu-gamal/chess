@@ -2,13 +2,6 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import RuleEngine from '../engine/rules.js'
 import { bindTip } from '../play/tip.js'
 
-const PRESETS = [
-  ['Zeros', '0,0,0,0,0'],
-  ['Equal', '1,1,1,1,1'],
-  ['Rising', '1,2,3,4,5'],
-  ['Standard', '1,3,3,5,9'],
-]
-
 const PCS = [...'pnbrq']
 
 const Warn = ({ t }) => (
@@ -50,33 +43,14 @@ function Setting({ r, i }) {
   )
 }
 
-function Row({ r, i, n, onPreset }) {
-  const fx = r.fixed || r.star,
-    cur = r.vals && PCS.map((k) => r.vals[k]).join(',')
+function Row({ r, i, n }) {
+  const fx = r.fixed || r.star
 
   return (
     <tr className={fx ? 'fx' : undefined}>
       <td>{fx ? '★' : n}</td>
       <td>
         {r.name}
-        {r.vals && (
-          <select
-            className="pl-in eng-pre"
-            value={PRESETS.some(([, v]) => v === cur) ? cur : ''}
-            onChange={(e) => onPreset(r, e.target.value)}
-          >
-            {!PRESETS.some(([, v]) => v === cur) && (
-              <option value="" disabled>
-                Custom
-              </option>
-            )}
-            {PRESETS.map(([t, v]) => (
-              <option key={v} value={v}>
-                {t}
-              </option>
-            ))}
-          </select>
-        )}
         {r.vals && (
           <div className="eng-vals">
             {PCS.map((k) => (
@@ -148,13 +122,6 @@ export default function StepsCard() {
   }, [])
 
   const redraw = () => setRev((v) => v + 1)
-
-  const onPreset = (r, val) => {
-    const v = val.split(',').map(Number)
-    PCS.forEach((k, j) => (r.vals[k] = v[j]))
-    RuleEngine.save()
-    redraw()
-  }
 
   const R = RuleEngine.rules,
     V = R.filter((r) => !r.fixed && !r.star),
@@ -261,7 +228,6 @@ export default function StepsCard() {
                       r={r}
                       i={i}
                       n={r.fixed || r.star ? 0 : ++n}
-                      onPreset={onPreset}
                     />
                   ))}
                 </Fragment>

@@ -3,7 +3,15 @@ import { MAXE, sfN, fmtDur, perfOf, addRt } from '../play/format.js'
 import LevelIcon, { Vs } from './LevelIcon.jsx'
 import { useVer, dayOf, resOf, movesTxt, DelBtn } from './saved.jsx'
 
-const LIM = 20
+const LIM = 20,
+  LONG = 100
+
+const isLong = (g) => Math.ceil(g.moves.length / 2) > LONG,
+  FLT = {
+    d: (g) => resOf(g) === 'd',
+    l: (g) => resOf(g) === 'l',
+    long: isLong,
+  }
 
 const REASONS = [
   [/repetition/, 'Repetition'],
@@ -190,15 +198,14 @@ function Group({ b, byId, api, ask, setAsk, bAsk, setBAsk, open, setOpen }) {
                 ['all', 'All'],
                 ['d', 'Draws'],
                 ['l', 'Losses'],
+                ['long', 'Over 100 moves'],
               ].map(([k, t]) => (
                 <button
                   key={k}
                   className={'pl-btn' + (f === k ? ' on' : '')}
                   onClick={() => setF(k)}
                 >
-                  {k === 'all'
-                    ? t
-                    : `${t} (${gs.filter((g) => resOf(g) === k).length})`}
+                  {k === 'all' ? t : `${t} (${gs.filter(FLT[k]).length})`}
                 </button>
               ))}
             </div>
@@ -206,7 +213,7 @@ function Group({ b, byId, api, ask, setAsk, bAsk, setBAsk, open, setOpen }) {
           {open &&
             gs
               .map((g, i) => [g, i])
-              .filter(([g]) => f === 'all' || resOf(g) === f)
+              .filter(([g]) => f === 'all' || FLT[f](g))
               .sort((x, y) => (x[0].n || x[1] + 1) - (y[0].n || y[1] + 1))
               .map(([g, i]) => (
                 <Row
